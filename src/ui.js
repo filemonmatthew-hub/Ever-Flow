@@ -1,5 +1,7 @@
 const KEY='buku-distributor-v2';let db=null,gagalSimpan=false;
-const $=s=>document.querySelector(s),rp=n=>(n<0?'-':'')+'Rp'+Math.abs(Math.round(n||0)).toLocaleString('id-ID');
+const $=s=>document.querySelector(s),kurung=(minus,s)=>minus?'('+s+')':s,rp=n=>{const v=Math.round(n||0);return kurung(v<0,'Rp'+Math.abs(v).toLocaleString('id-ID'))};
+// angka minus ditulis dalam kurung, jadi saat dibaca lagi kurung berarti minus
+const angkaTeks=t=>(/^\s*\(.*\)\s*$/.test(t)?-1:1)*(+String(t).replace(/[^\d-]/g,'')||0);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const d=new Date(),hari=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const who=id=>([...db.pelanggan,...db.pemasok].find(x=>x.id===id)||{}).nama||'-';
@@ -206,7 +208,7 @@ function transaksi(jual,X){
  +card('Riwayat',tabel(['Tanggal faktur','No','Nama',jual?'Tgl kirim':'Tgl terima','Jatuh tempo','>Total','>Potong retur','>Sisa',''],riwayat));}
 let OF={harga:true,bayar:true,ttd:true,alamat:true};
 function fakturTeks(v){const jual=v.t.jenis==='jual',p=[...db.pelanggan,...db.pemasok].find(x=>x.id===v.t.pihak)||{},G='-'.repeat(80);
- const kanan=(s,n)=>String(s).slice(0,n).padStart(n),kiri=(s,n)=>String(s).slice(0,n).padEnd(n),a=n=>Math.round(n).toLocaleString('id-ID');
+ const kanan=(s,n)=>String(s).slice(0,n).padStart(n),kiri=(s,n)=>String(s).slice(0,n).padEnd(n),a=n=>{const v=Math.round(n);return kurung(v<0,Math.abs(v).toLocaleString('id-ID'))};
  const sj=!OF.harga;
  return [brankas.usaha.toUpperCase(),kiri((sj?'SURAT JALAN ':jual?'FAKTUR PENJUALAN ':'PEMBELIAN ')+v.t.no,56)+kanan('Tgl '+tglTeks(v.t.tgl),24),kiri((jual?'Kepada: ':'Dari: ')+(p.nama||'-'),80),...(OF.alamat&&p.alamat?[kiri(p.alamat,80)]:[]),...(v.t.kirim||v.t.tempo?[[v.t.kirim?(jual?'Tgl kirim: ':'Tgl terima: ')+tglTeks(v.t.kirim):'',v.t.tempo&&!sj?'Jatuh tempo: '+tglTeks(v.t.tempo):''].filter(Boolean).join('   ')]:[]),G,
  sj?kiri('No',4)+kiri('Barang',62)+kanan('Jumlah',14):kiri('No',4)+kiri('Barang',36)+kanan('Jml',10)+kanan('Harga',14)+kanan('Total',16),G,
@@ -569,7 +571,7 @@ function teksCetak(){P.padat=P.rapat;let W=P.rapat?136:80;const{s,kol,rows}=ters
  const susut=()=>{while(lebar()>W){let k=-1;w.forEach((x,j)=>{if(!s.angka[kol[j]]&&x>6&&(k<0||x>w[k]))k=j});if(k<0)return false;w[k]--}return true};
  if(!susut())return 'Kolom terlalu banyak. Kurangi beberapa kolom.';
  const sel=(t,j)=>{t=rapi(t).slice(0,w[j]);return s.angka[kol[j]]?t.padStart(w[j]):t.padEnd(w[j])},baris=c=>kol.map((i,j)=>sel(c[i],j)).join(' '),G='-'.repeat(lebar());
- const total=[];if(P.total&&rows.length){const c=s.head.map(()=>'');let ada=false;kol.forEach(i=>{if(s.angka[i]&&!/harga|margin|sisa pcs|stok sesudah/i.test(s.head[i])&&rows.every(r=>/^-?\s*(Rp)?[\d.+-]*$/.test(r.c[i]))){c[i]=rows.reduce((a,r)=>a+(+r.c[i].replace(/[^\d-]/g,'')||0),0).toLocaleString('id-ID');ada=true}});if(ada){const j=kol.findIndex(i=>!s.angka[i]);if(j>=0)c[kol[j]]='TOTAL';total.push(G,baris(c))}}
+ const total=[];if(P.total&&rows.length){const c=s.head.map(()=>'');let ada=false;kol.forEach(i=>{if(s.angka[i]&&!/harga|margin|sisa pcs|stok sesudah/i.test(s.head[i])&&rows.every(r=>/^(-?\s*(Rp)?[\d.+-]*|\((Rp)?[\d.]+\))$/.test(r.c[i]))){const n=rows.reduce((a,r)=>a+angkaTeks(r.c[i]),0);c[i]=kurung(n<0,Math.abs(n).toLocaleString('id-ID'));ada=true}});if(ada){const j=kol.findIndex(i=>!s.angka[i]);if(j>=0)c[kol[j]]='TOTAL';total.push(G,baris(c))}}
  const periode=P.dari||P.sampai?`Periode: ${P.dari?tglTeks(P.dari):'awal'} s/d ${P.sampai?tglTeks(P.sampai):'sekarang'}`:'';
  return [brankas.usaha.toUpperCase(),(P.judul||s.judul).toUpperCase(),...(periode?[periode]:[]),'Dicetak: '+tglTeks(hari),G,baris(s.head),G,...(rows.length?rows.map(r=>baris(r.c)):['(tidak ada data)']),...total,G,...(P.catatan?['Catatan: '+P.catatan]:[]),...(P.ttd?['','Disiapkan oleh,','','','(..............)']:[])].join('\n');}
 function isiPratinjau(){const e=$('#hasilCetak');if(e&&P.sumber.length)e.textContent=teksCetak()}
@@ -584,7 +586,7 @@ document.addEventListener('input',e=>{const t=e.target,k=t.dataset.p;if(!P||!(k|
 document.addEventListener('change',e=>{const k=e.target.dataset.of;if(k){OF[k]=e.target.checked;render()}});
 
 /* ---- ekspor Excel ---- */
-const selExcel=(t,angka)=>angka&&/^-?\s*(Rp)?\s*-?\d{1,3}(\.\d{3})*$/.test(t)?Number(t.replace(/[^\d-]/g,'')):t;
+const selExcel=(t,angka)=>angka&&/^(-?\s*(Rp)?\s*-?\d{1,3}(\.\d{3})*|\((Rp)?\s*\d{1,3}(\.\d{3})*\))$/.test(t)?angkaTeks(t):t;
 function semuaData(){const X=hitung(db),nm=(a,id)=>(a.find(x=>x.id===id)||{}).nama||'',siapa=t=>nm(db.pelanggan,t.pihak)||nm(db.pemasok,t.pihak);
  const orang=a=>[['Nama','Alamat','Telepon'],...a.map(x=>[x.nama,x.alamat||'',x.telp||''])];
  return [['Barang',[['Nama','Kode','Satuan','Stok','Nilai stok','Stok minimum'],...db.barang.map(b=>[b.nama,b.kode||'',b.satuan,X.stok[b.id].qty,X.stok[b.id].nilai,b.min])]],

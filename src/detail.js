@@ -1,6 +1,6 @@
 /* ---- urutkan tabel ---- */
 const urutan={};
-const nilaiUrut=(t,angka)=>{t=t.trim();const d=isoDari(t);if(d)return d;if(angka){const m=t.replace(/[^\d-]/g,'');return m&&m!=='-'?+m:-Infinity}return t.toLowerCase()};
+const nilaiUrut=(t,angka)=>{t=t.trim();const d=isoDari(t);if(d)return d;if(angka){const m=t.replace(/[^\d-]/g,'');return m&&m!=='-'?angkaTeks(t):-Infinity}return t.toLowerCase()};
 function pasangUrut(){document.querySelectorAll('#main .card .scroll table').forEach((t,n)=>{const semua=[...t.rows],kepala=semua.shift();if(!kepala||semua.length<2)return;
  // baris total di awal atau akhir tetap di tempatnya; tabel dengan subtotal di tengah tidak diurutkan
  let a=0,z=semua.length;while(a<z&&semua[a].classList.contains('tot'))a++;while(z>a&&semua[z-1].classList.contains('tot'))z--;
