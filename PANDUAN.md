@@ -88,6 +88,15 @@ Ganti kata sandi akun dan perusahaan, lalu keluarkan sesi:
 
     delete from private.sesi where email = 'email@gmail.com';
 
+## Akun perkiraan
+
+Menu **Akun Perkiraan** (di Lainnya) berisi akun bawaan dan akun buatan sendiri: tipe akun, kode, nama, sub akun, catatan, informasi bank, dan saldo awal.
+
+- Akun tipe **Kas & Bank** muncul di pilihan "Lewat" saat menerima atau membayar uang, misalnya untuk memisahkan rekening BCA dan Mandiri.
+- Akun tipe **Beban** dan **Beban Lain** muncul di kategori biaya.
+- Saldo awal masuk ke Neraca dengan lawan akun Modal. Piutang, utang, dan persediaan tidak diisi di sini.
+- Tipe lain tercatat di daftar dan laporan lewat saldo awalnya, belum bisa dipilih di transaksi.
+
 ## Penomoran transaksi
 
 Menu **Penomoran** mengatur bentuk nomor tiap jenis transaksi: nama, tipe transaksi, kapan diulang (harian, bulanan, tahunan, atau tidak), jumlah digit, dan komponennya. Contoh: `SI.2026.12.00123`.

@@ -1,10 +1,14 @@
 const AKUN={1101:['Kas','A'],1102:['Bank','A'],1103:['Piutang usaha','A'],1104:['Persediaan barang','A'],1105:['Saldo retur di pemasok','A'],2101:['Utang usaha','L'],2102:['Saldo retur toko','L'],3101:['Modal','E'],3102:['Prive','E'],4101:['Penjualan','R'],4102:['Retur penjualan','R'],5101:['Harga pokok penjualan','X'],5102:['Selisih persediaan','X'],5103:['Retur pembelian','X'],6101:['Biaya gaji','X'],6102:['Biaya sewa','X'],6103:['Biaya listrik & air','X'],6104:['Biaya transportasi','X'],6199:['Biaya lain-lain','X']};
 const KB={kas:1101,bank:1102};
+// Tipe akun perkiraan seperti di Accurate, dan kelompoknya di laporan (A aset, L utang, E modal, R pendapatan, X beban).
+const TIPE_AKUN={'Kas & Bank':'A','Piutang Usaha':'A','Persediaan':'A','Aset Lancar Lainnya':'A','Aset Tetap':'A','Akumulasi Penyusutan':'A','Aset Lainnya':'A','Utang Usaha':'L','Liabilitas Jangka Pendek':'L','Liabilitas Jangka Panjang':'L','Modal':'E','Pendapatan':'R','Harga Pokok Penjualan':'X','Beban':'X','Pendapatan Lain':'R','Beban Lain':'X'};
+function daftarAkun(db){const d={...AKUN};(db.akun||[]).forEach(a=>d[a.kode]=[a.nama,TIPE_AKUN[a.tipe]]);return d}
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 // Semua angka dihitung ulang dari daftar transaksi, urut tanggal lalu urutan input.
 function hitung(db,sampai){
  const stok={},inv={},jurnal=[],kartu=[],saldo={},kredit={},retur={};
  db.barang.forEach(b=>stok[b.id]={qty:0,nilai:0,lapis:[]});
+ const A=daftarAkun(db),kodeId={};(db.akun||[]).forEach(x=>kodeId[x.id]=x.kode);const kb=k=>KB[k]||kodeId[k]||1101;
  const brg=id=>db.barang.find(b=>b.id===id)||{};
  const list=db.trx.filter(t=>!sampai||t.tgl<=sampai).slice().sort((a,b)=>a.tgl.localeCompare(b.tgl)||a.seq-b.seq);
  function J(t,ket,rows){rows=rows.filter(r=>r[1]||r[2]);if(!rows.length)return;rows.forEach(r=>saldo[r[0]]=(saldo[r[0]]||0)+r[1]-r[2]);jurnal.push({tgl:t.tgl,no:t.no,ket,rows});}
@@ -14,14 +18,17 @@ function hitung(db,sampai){
  function keluar(t,id,q){const s=stok[id];if(q>s.qty)throw Error('Stok '+brg(id).nama+' tidak cukup pada '+t.tgl);let sisa=q,c=0;
   while(sisa>0){const l=s.lapis[0],n=Math.min(sisa,l.qty);c+=n*l.harga;l.qty-=n;sisa-=n;if(!l.qty)s.lapis.shift();}
   s.qty-=q;s.nilai-=c;catatKartu(t,id,-q);return c;}
+ // saldo awal akun perkiraan, lawannya Modal
+ (db.akun||[]).forEach(x=>{if(!x.saldo||(sampai&&x.tgl>sampai))return;const debit=(TIPE_AKUN[x.tipe]==='A'&&x.tipe!=='Akumulasi Penyusutan')||TIPE_AKUN[x.tipe]==='X';
+  J({tgl:x.tgl,no:'SALDO'},'Saldo awal '+x.nama,debit?[[x.kode,x.saldo,0],[3101,0,x.saldo]]:[[3101,x.saldo,0],[x.kode,0,x.saldo]])});
  for(const t of list){
-  const a=KB[t.akun]||1101;
+  const a=kb(t.akun);
   if(t.jenis==='awalstok'){masuk(t,t.barang,t.qty,t.harga);J(t,'Saldo awal stok',[[1104,t.qty*t.harga,0],[3101,0,t.qty*t.harga]]);}
   else if(t.jenis==='awalfaktur'){const j=t.arah==='jual';inv[t.id]={t:{...t,jenis:t.arah,items:[],tgl:t.asli||t.tgl},awal:true,total:t.sisa,hpp:[],dibayar:0,retur:0,sisa:t.sisa};J(t,j?'Saldo awal piutang':'Saldo awal utang',j?[[1103,t.sisa,0],[3101,0,t.sisa]]:[[3101,t.sisa,0],[2101,0,t.sisa]]);}
   else if(t.jenis==='modal')J(t,'Setoran modal',[[a,t.jml,0],[3101,0,t.jml]]);
   else if(t.jenis==='prive')J(t,'Ambil pribadi',[[3102,t.jml,0],[a,0,t.jml]]);
-  else if(t.jenis==='biaya')J(t,t.ket||AKUN[t.biaya][0],[[t.biaya,t.jml,0],[a,0,t.jml]]);
-  else if(t.jenis==='transfer')J(t,'Pindah dana',[[KB[t.ke],t.jml,0],[a,0,t.jml]]);
+  else if(t.jenis==='biaya'){const b=kodeId[t.biaya]||t.biaya;J(t,t.ket||(A[b]||['Biaya'])[0],[[b,t.jml,0],[a,0,t.jml]])}
+  else if(t.jenis==='transfer')J(t,'Pindah dana',[[kb(t.ke),t.jml,0],[a,0,t.jml]]);
   else if(t.jenis==='beli'){const total=sum(t.items,i=>i.qty*i.harga);t.items.forEach(i=>masuk(t,i.id,i.qty,i.harga));
    inv[t.id]={t,total,dibayar:t.bayar,retur:0,sisa:total-t.bayar};J(t,'Pembelian',[[1104,total,0],[a,0,t.bayar],[2101,0,total-t.bayar]]);}
   else if(t.jenis==='jual'){const total=sum(t.items,i=>i.qty*i.harga),hpp=t.items.map(i=>keluar(t,i.id,i.qty)),m=sum(hpp,x=>x);
@@ -37,14 +44,15 @@ function hitung(db,sampai){
    if(d<0)n=keluar(t,t.barang,-d);else{const h=t.harga||hargaTerakhir(db,'beli',t.barang,'',t.tgl);masuk(t,t.barang,d,h);n=d*h;}
    J(t,'Penyesuaian stok '+brg(t.barang).nama,d>0?[[1104,n,0],[5102,0,n]]:[[5102,n,0],[1104,0,n]]);}
  }
+ jurnal.sort((a,b)=>a.tgl.localeCompare(b.tgl));
  return{stok,inv,jurnal,kartu,saldo,list,kredit,retur};
 }
 const urutHarga=(a,b)=>b.tgl.localeCompare(a.tgl)||b.seq-a.seq;
 const daftarHarga=(db,jenis,barang,toko)=>db.harga.filter(h=>h.jenis===jenis&&h.barang===barang&&(!h.toko||h.toko===toko)).sort(urutHarga);
 // Harga khusus toko didahulukan, kalau tidak ada pakai harga umum.
 function hargaTerakhir(db,jenis,barang,toko,tgl){const a=daftarHarga(db,jenis,barang,toko).filter(h=>!tgl||h.tgl<=tgl);return (a.find(h=>toko&&h.toko===toko)||a.find(h=>!h.toko)||{}).harga||0;}
-function labaRugi(jurnal,dari,sampai){const s={};jurnal.filter(j=>j.tgl>=dari&&j.tgl<=sampai).forEach(j=>j.rows.forEach(r=>s[r[0]]=(s[r[0]]||0)+r[2]-r[1]));
- const jual=s[4101]||0,retur=-(s[4102]||0),hpp=-((s[5101]||0)+(s[5103]||0)),biaya=Object.keys(AKUN).filter(k=>AKUN[k][1]==='X'&&k!=='5101'&&k!=='5103'&&s[k]).map(k=>[AKUN[k][0],-s[k]]);
+function labaRugi(jurnal,dari,sampai,A=AKUN){const s={};jurnal.filter(j=>j.tgl>=dari&&j.tgl<=sampai).forEach(j=>j.rows.forEach(r=>s[r[0]]=(s[r[0]]||0)+r[2]-r[1]));
+ const jual=s[4101]||0,retur=-(s[4102]||0),hpp=-((s[5101]||0)+(s[5103]||0)),biaya=Object.keys(A).filter(k=>A[k][1]==='X'&&k!=='5101'&&k!=='5103'&&s[k]).map(k=>[A[k][0],-s[k]]);
  const kotor=jual-retur-hpp;return{jual,retur,hpp,kotor,biaya,bersih:kotor-sum(biaya,x=>x[1])};}
 function contoh(){
  const B=[['b1','Lampu LED 9W','pcs',9000,12500],['b2','Lampu LED 18W','pcs',18000,24000],['b3','Kipas angin 16 inci','pcs',165000,199000],['b4','Kabel NYM 2x1,5 50 m','roll',310000,365000],['b5','Stop kontak 4 lubang','pcs',22000,30000]];
@@ -64,4 +72,4 @@ function contoh(){
  add('2026-12-15','jual','PJ-003',{pihak:'p1',bayar:720000,items:[I('b1',60,12000)]});
  add('2026-12-20','biaya','BY-001',{biaya:6104,jml:250000,ket:'Bensin antar barang'});
  return db;}
-if(typeof module!=='undefined')module.exports={hitung,labaRugi,contoh,AKUN,hargaTerakhir};
+if(typeof module!=='undefined')module.exports={hitung,labaRugi,contoh,AKUN,hargaTerakhir,daftarAkun};
