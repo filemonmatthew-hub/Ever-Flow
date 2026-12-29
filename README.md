@@ -1,4 +1,4 @@
-# Buku Distributor
+# EverFlow
 
 Aplikasi pembukuan untuk distributor alat listrik dan peralatan rumah tangga: penjualan, pembelian, retur, stok (FIFO), piutang dan utang, kas, laporan, impor dan ekspor Excel, serta cetak.
 

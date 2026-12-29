@@ -9,5 +9,5 @@ assert 'xlsx' not in head
 head=head.replace('@page{margin:6mm}','.qr{width:200px;max-width:100%;justify-self:center;background:#fff;padding:8px}\n@page{margin:6mm}',1)
 ui=ui.replace('Penyimpanan browser penuh atau diblokir. Data hilang kalau halaman ditutup.','Perubahan terakhir belum tersimpan di server.')
 scripts=''.join(f'<script src="{s}"></script>' for s in ['vendor/xlsx.full.min.js','vendor/supabase.js','config.js','app.js'])
-open('web/index.html','w',encoding='utf-8',newline='\n').write('<!DOCTYPE html>\n<html lang="id">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Buku Distributor</title>\n<style>body{margin:0}[hidden]{display:none!important}</style>\n'+head+scripts+'\n</body></html>\n')
+open('web/index.html','w',encoding='utf-8',newline='\n').write('<!DOCTYPE html>\n<html lang="id">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>EverFlow</title>\n<style>body{margin:0}[hidden]{display:none!important}</style>\n'+head+scripts+'\n</body></html>\n')
 open('web/app.js','w',encoding='utf-8',newline='\n').write(eng+'\n'+ui+'\n'+on)

@@ -6,7 +6,7 @@ const perluData=async q=>{const{data,error}=await q;if(error)throw error;return 
 
 function layar(judul,isi,galat){db=null;document.body.classList.add('terkunci');['#nav','#main','#bar','#printArea'].forEach(s=>$(s).innerHTML='');
  const k=$('#kunci');k.hidden=false;
- k.innerHTML=`<div class="pintu"><b>Buku Distributor</b><h2>${judul}</h2>${galat?`<div class="msg bad" role="alert">${esc(galat)}</div>`:''}${isi}</div>`;
+ k.innerHTML=`<div class="pintu"><b>EverFlow</b><h2>${judul}</h2>${galat?`<div class="msg bad" role="alert">${esc(galat)}</div>`:''}${isi}</div>`;
  const i=k.querySelector('input');if(i)i.focus()}
 const isian=(id,l,t,extra='')=>`<label>${l}<input id="${id}" type="${t}" ${extra}></label>`;
 const tombol=(k,l)=>`<button class="p" data-k="${k}">${l}</button>`,link=(k,l)=>`<button data-k="${k}">${l}</button>`;
