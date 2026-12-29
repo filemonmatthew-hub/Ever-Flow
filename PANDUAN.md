@@ -3,6 +3,12 @@
 Pakai data contoh dulu. Jangan masukkan data asli ortu sebelum semua langkah selesai.
 Nama menu di dashboard bisa sedikit berbeda.
 
+## Cara berpindah menu
+
+- Setiap menu yang dibuka muncul sebagai **tab di atas**. Isian yang belum disimpan tidak hilang saat pindah tab. Tekan × untuk menutup tab.
+- Di halaman transaksi ada **Data Baru** (untuk mencatat) dan **Daftar** (untuk melihat, mengubah, dan menghapus).
+- Tekan "Ubah" di daftar, formulirnya terbuka sendiri.
+
 ## 1. Project Supabase
 Sudah dibuat: `buku-distributor` (Singapore), tabel dan aturan akses dua lapis sudah terpasang.
 Aktifkan verifikasi dua langkah di akun Supabase.

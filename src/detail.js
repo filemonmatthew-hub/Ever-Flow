@@ -108,7 +108,7 @@ Object.assign(act,{
  kembali,lihatCetakDetail(id){page=db.trx.find(t=>t.id===id).jenis==='jual'?'Penjualan':'Pembelian';form={items:[{}]};act.lihatCetak(id)},tabDetail(t){form.tab=t;segar=true;render()},
  ubahDariDetail(id){const o=db.pesanan.find(o=>o.id===id);if(!o)return;page=o.jenis==='jual'?'Pesanan Penjualan':'Pesanan Pembelian';act.ubahPesanan(id)},
  ubahAkunDariDetail(id){page='Akun Perkiraan';act.ubahAkun(id)},
- keHarga(id){page='Barang & Harga';form={items:[{}],lihat:id};segar=true;render();const e=$('#hbaru');if(e){e.scrollIntoView({block:'center'});e.focus()}},
+ keHarga(id){subTab['Barang & Harga']='Ubah Harga';page='Barang & Harga';form={items:[{}],lihat:id};segar=true;render();const e=$('#hbaru');if(e){e.scrollIntoView({block:'center'});e.focus()}},
  simpanBarang(id){const nama=val('en').trim();if(!perlu(nama,'Isi nama barang.'))return;if(!perlu(!db.barang.some(b=>b.id!==id&&b.nama.toLowerCase()===nama.toLowerCase()),'Sudah ada barang dengan nama itu.'))return;
   const kode=val('ek').trim();if(!perlu(!kodeDipakai(kode,id),'Kode '+kode+' sudah dipakai barang lain.'))return;
   segar=true;ubah(()=>Object.assign(brg(id),{nama,kode,satuan:val('es'),min:Math.max(0,num('em'))}),'Tersimpan.')},

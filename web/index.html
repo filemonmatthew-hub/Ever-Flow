@@ -137,6 +137,60 @@ th.urut{cursor:pointer;user-select:none}th.urut::after{content:" ↕";opacity:.3
 .geser{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;background:var(--accsoft);padding:4px 4px 4px 10px;font-weight:600;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .geser i{font-style:normal;color:var(--mut)}.geser button{min-height:36px;padding:4px 10px}
 .geser.diseret{cursor:grabbing;outline:2px solid var(--acc);opacity:.75}
+/* ---- rangka: menu gelap, tab menu, sub-tab (mengikuti pola aplikasi akuntansi di komputer) ---- */
+:root{--nav:#16243b;--navfg:#c6d2e6;--navmut:#8595b0;--navon:#2563b8;--th:#27405f;--thfg:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--nav:#0b111b;--navon:#2b5c9e;--th:#2b3a52}}
+:root[data-theme=dark]{--nav:#0b111b;--navon:#2b5c9e;--th:#2b3a52}
+body{font-size:15px}
+nav{background:var(--nav);border-right:0;color:var(--navfg)}nav b{color:#fff}.usaha{color:var(--navmut);border-bottom-color:#ffffff1f}nav small{color:var(--navmut)}
+nav button{color:var(--navfg)}nav button:hover{background:#ffffff14}nav button.on,nav button.on:hover{background:var(--navon);color:#fff}
+main{max-width:1240px;padding-block:0 40px;gap:16px}
+.tabs{position:sticky;top:0;z-index:12;display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;background:var(--nav);margin-inline:calc(-1 * max(24px,env(safe-area-inset-left,0px)));padding:8px 14px 0}
+.tabm{display:flex;flex:none;align-items:center;background:#ffffff17;border-radius:9px 9px 0 0;color:var(--navfg)}
+.tabm button{border:0;background:none;color:inherit;min-height:38px;border-radius:9px 9px 0 0;padding:4px 14px;white-space:nowrap}.tabm button:hover{background:#ffffff1c}
+.tabm .x{padding:4px 11px 4px 6px;font-size:19px;line-height:1;opacity:.7}.tabm .x:hover{opacity:1}
+.tabm.on{background:var(--bg);color:var(--fg);font-weight:700;box-shadow:inset 0 3px 0 var(--navon)}.tabm.on button:hover{background:none}
+header{padding-bottom:0}header h1{font-size:20px}header .jd p{font-size:12.5px}
+header.ada-sub{border-bottom:2px solid var(--line);align-items:flex-end;row-gap:8px}header.ada-sub>.ik,header.ada-sub>.jd{display:none}header.ada-sub>.row{margin-left:auto;padding-bottom:6px}
+.subtab{display:flex;gap:4px;margin-bottom:-2px;overflow-x:auto;max-width:100%}.subtab button{flex:none;border:1px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;background:none;color:var(--mut);min-height:44px;padding-inline:20px;font-weight:600}
+.subtab button.on,.subtab button.on:hover{background:var(--card);color:var(--acc);border-color:var(--line);box-shadow:inset 0 3px 0 var(--acc)}
+.card{border-radius:12px}
+th,th.urut::after{color:var(--thfg)}th{background:var(--th);font-size:13px}th[data-arah]::after{color:var(--thfg)!important}
+tbody tr:hover th{background:var(--th)}
+h2{font-size:16px}
+.card.isian>.grid label{font-size:13.5px}
+@media(min-width:1000px){
+.card.isian>.grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;row-gap:10px}
+.card.isian>.grid>label{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;column-gap:12px}}
+.judul-rincian{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tabel-barang{gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.kepala-barang{display:grid;grid-template-columns:minmax(0,2.4fr) repeat(4,minmax(0,1fr));gap:10px;background:var(--th);color:var(--thfg);font-size:13px;font-weight:600;padding:10px 15px}
+.tabel-barang>button{border:0;border-radius:0;border-bottom:1px solid var(--line)}.tabel-barang>button:last-child{border-bottom:0}.tabel-barang>button:nth-child(odd){background:var(--soft)}.tabel-barang>button:hover{background:var(--accsoft)}
+.tabel-barang .belum{text-align:center;color:var(--mut);padding:22px 12px}
+@media(min-width:761px){.tabel-barang>button small:not(.nm small){display:none}.tabel-barang>button .nm small{display:block}}
+@media(max-width:760px){.kepala-barang{display:none}}
+.aksi-form{position:sticky;bottom:0;z-index:4;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;background:var(--card);border-top:1px solid var(--line);margin:0 -20px -20px;padding:12px 20px;border-radius:0 0 12px 12px}
+.aksi-form button{min-width:180px;min-height:46px}
+.bayar.aksi-form{justify-content:space-between;background:var(--accsoft)}
+@media(max-width:760px){
+.tabs{margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding-inline:8px}
+.aksi-form{bottom:calc(62px + env(safe-area-inset-bottom,0px));margin:0 -16px -16px;padding:10px 16px}.aksi-form button{flex:1;min-width:0}
+header.ada-sub>.row{margin-left:0;width:100%}header.ada-sub .subtab{width:100%}.subtab button{padding-inline:14px}
+.scroll tr th{display:none}}
+@media(min-width:761px){
+nav button{text-align:left}
+table.lebar th,table.lebar td{padding:7px 4px;font-size:12.5px}table.lebar th{font-size:12px}
+table.lebar th.urut:not([data-arah])::after{content:none}
+table.lebar td button{padding-inline:6px;min-width:0;font-size:12px}table.lebar .lencana,table.lebar .tag{padding-inline:6px}}
+@media(min-width:761px) and (max-width:1366px){#app{grid-template-columns:212px minmax(0,1fr)}nav button span{white-space:nowrap;font-size:13.5px}main{padding-left:16px;padding-right:16px}.tabs{margin-inline:-16px}.card{padding:14px}.aksi-form{margin:0 -14px -14px;padding-inline:14px}}
+.stats>div{container-type:inline-size}.stats>div b,.stats>div strong{white-space:nowrap;font-size:clamp(14px,11cqi,21px)}
+@media(min-width:761px){
+th,td{padding:7px 7px;font-size:13.5px}th{font-size:12.5px}td button{padding-inline:8px;font-size:12.5px}
+.card{padding:18px}.aksi-form{margin:0 -18px -18px;padding-inline:18px}}
+@media(max-width:760px){
+.aksi-form{position:static}
+header.ada-sub>.row{flex-wrap:nowrap}header .row button{white-space:nowrap;font-size:13px;padding-inline:8px}}
+@media print{.tabs,.subtab{display:none}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <div id="kunci" hidden></div><div id="app"><nav id="nav"></nav><main id="main"></main></div><div id="bar"></div><div id="printArea"></div>
