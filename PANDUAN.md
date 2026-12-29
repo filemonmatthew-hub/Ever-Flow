@@ -132,3 +132,5 @@ Menu **Penomoran** mengatur bentuk nomor tiap jenis transaksi: nama, tipe transa
 ## Log aktivitas
 
 Menu **Log Aktivitas** menampilkan siapa melakukan apa dan kapan: simpan, ubah, hapus, impor, masuk ke perusahaan, salah kata sandi, tambah atau keluarkan orang. Catatan disimpan terpisah di server selama 2 tahun dan tidak bisa diubah atau dihapus dari aplikasi. Perubahan sebelum fitur ini dipasang tidak tercatat.
+
+- Di **Kas & Bank**, kategori biaya bisa dipilih atau diketik sendiri. Kategori baru otomatis masuk Akun Perkiraan (tipe Beban).

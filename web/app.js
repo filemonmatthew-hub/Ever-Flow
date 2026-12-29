@@ -199,7 +199,7 @@ Penjualan:['Pilih toko dulu, supaya harga khusus toko itu terisi.','Pilih barang
 Pembelian:['Pilih pemasok, barang, jumlah, dan harga beli.','Pilih cara bayar lalu tekan "Simpan pembelian". Stok bertambah sendiri.'],
 'Retur Penjualan':['Pilih toko, lalu pilih retur dari Faktur atau Tanpa faktur.','Pilih di awal: retur barang baik atau retur barang rusak. Lalu tekan Tambah barang dan isi jumlahnya.','Dari faktur nilainya memotong faktur itu. Tanpa faktur, atau kalau melebihi sisa faktur, sisanya jadi saldo retur toko itu.','Stok tidak berubah.'],'Retur Pembelian':['Pilih pemasok, lalu pilih retur dari Faktur atau Tanpa faktur.','Pilih di awal: retur barang baik atau retur barang rusak. Lalu tekan Tambah barang dan isi jumlahnya.','Dari faktur nilainya memotong faktur itu. Tanpa faktur, atau kalau melebihi sisa faktur, sisanya jadi saldo retur di pemasok itu.','Stok tidak berubah.'],
 Piutang:['Pilih faktur yang dibayar toko, isi jumlahnya, lalu simpan.','Boleh dibayar sebagian. Sisanya tetap tercatat.'],Utang:['Pilih faktur pemasok yang dibayar, isi jumlahnya, lalu simpan.'],
-'Kas & Bank':['Catat bensin, gaji, listrik, dan biaya lain di sini.','Uang dari toko dicatat di menu Piutang, jangan di sini.'],
+'Kas & Bank':['Kategori biaya bisa dipilih, atau ketik nama baru. Kategori baru otomatis tersimpan di Akun Perkiraan.','Catat bensin, gaji, listrik, dan biaya lain di sini.','Uang dari toko dicatat di menu Piutang, jangan di sini.'],
 Stok:['Di sini terlihat sisa barang di gudang.','Modal dihitung FIFO: barang yang masuk duluan dianggap keluar duluan.'],
 'Penyesuaian Stok':['Pakai kalau stok di gudang beda dengan di aplikasi.','Paling mudah: pilih "Isi hasil hitung fisik" lalu tulis jumlah yang ada.'],
 'Barang & Harga':['Ganti harga lewat "Ubah harga". Harga lama tetap tersimpan.','Faktur yang sudah dibuat tidak ikut berubah.'],
@@ -304,11 +304,11 @@ function logHalaman(){if(logGalat)return card('Log aktivitas',`<div class="msg b
 function ubah(fn,ok){if(brankas.lihat){pesan='Akun Anda hanya bisa melihat. Minta pemilik kalau perlu mengubah data.';render();return false}const lama=JSON.stringify(db);try{fn();bersihkan(db);hitung(db);simpan(ringkas(JSON.parse(lama),db));pesan=ok;return true}catch(e){db=JSON.parse(lama);pesan='Tidak tersimpan: '+e.message;return false}finally{render()}}
 let segar=false;
 const UANG=['biaya','modal','prive','transfer'],BISA=['jual','beli','retur','bayar','opname',...UANG];
-function catat(o){const tipe=tipeDari(o),nid=nidDipilih(tipe);delete o.bt;const lama=form.edit&&db.trx.find(t=>t.id===form.edit);
+function catat(o,pra){const tipe=tipeDari(o),nid=nidDipilih(tipe);delete o.bt;const lama=form.edit&&db.trx.find(t=>t.id===form.edit);
  if(lama&&(lama.jenis===o.jenis||(UANG.includes(lama.jenis)&&UANG.includes(o.jenis)))){const dulu=form;form={items:[{}]};segar=true;
-  const ok=ubah(()=>{if(!o.tgl)throw Error('Isi tanggal');const i=db.trx.findIndex(t=>t.id===lama.id);const tetap=lama.jenis===o.jenis&&lama.arah===o.arah;db.trx[i]={...o,id:lama.id,seq:lama.seq,...(tetap?{no:lama.no,...(lama.nid?{nid:lama.nid,urut:lama.urut}:{})}:buatNomor(tipe,o.tgl)),diubah:hari}},'Tersimpan. '+lama.no+' sudah diubah.');
+  const ok=ubah(()=>{pra&&pra();if(!o.tgl)throw Error('Isi tanggal');const i=db.trx.findIndex(t=>t.id===lama.id);const tetap=lama.jenis===o.jenis&&lama.arah===o.arah;db.trx[i]={...o,id:lama.id,seq:lama.seq,...(tetap?{no:lama.no,...(lama.nid?{nid:lama.nid,urut:lama.urut}:{})}:buatNomor(tipe,o.tgl)),diubah:hari}},'Tersimpan. '+lama.no+' sudah diubah.');
   if(!ok){form=dulu;segar=false;render()}return ok}
- return ubah(()=>{const seq=Math.max(0,...db.trx.map(t=>t.seq))+1;if(!o.tgl)throw Error('Isi tanggal');db.trx.push({id:'t'+seq,seq,...buatNomor(tipe,o.tgl,nid),...o})},'Tersimpan.')}
+ return ubah(()=>{pra&&pra();const seq=Math.max(0,...db.trx.map(t=>t.seq))+1;if(!o.tgl)throw Error('Isi tanggal');db.trx.push({id:'t'+seq,seq,...buatNomor(tipe,o.tgl,nid),...o})},'Tersimpan.')}
 const perlu=(c,m)=>{if(!c){pesan=m;render();return false}return true};
 const tglTeks=t=>t.split('-').reverse().join('/');
 const labelHarga=h=>`${tglTeks(h.tgl)} · ${rp(h.harga)}${h.toko?' · khusus toko':''}`;
@@ -430,7 +430,7 @@ const view={
  return card('Stok gudang',tabel(['Barang','>Stok','Lapisan FIFO (keluar dari atas)','>Nilai','>Harga umum'],s))
  +card('Mutasi stok',`${F('Barang',sel('kartu',db.barang.map(b=>[b.id,b.nama]),pilih,'data-f="kartu"'))}${mutasi(pilih,X)}`)},
 'Kas & Bank'(X){const j=form.jenis||'biaya';const rows=X.list.filter(t=>['modal','prive','biaya','transfer'].includes(t.jenis)).reverse().map(t=>[t.tgl,t.no,esc(t.ket||(t.jenis==='biaya'?namaAkun(t.biaya):t.jenis)),t.jml?rp(t.jml):'-',hapus(t.id)]);
- return `<div class="grid">${[['Kas',1101],['Bank',1102],...akunKu().filter(a=>a.tipe==='Kas & Bank').map(a=>[a.nama,a.kode])].map(([n,k])=>card('',`<span class="mut">${esc(n)}</span><span class="big">${rp(X.saldo[k]||0)}</span>`)).join('')}</div>`+card('Catat uang',`<div class="grid">${form.edit?'':pilihNomor(j)}${F('Jenis',sel('jenis',[['biaya','Biaya'],['modal','Setor modal'],['prive','Ambil pribadi'],['transfer','Pindah kas ↔ bank']],j,'data-f="jenis"'))}${F('Tanggal',inp('tgl','date',hari))}${j==='biaya'?F('Kategori',sel('biaya',[...Object.keys(AKUN).filter(k=>k>6000).map(k=>[k,AKUN[k][0]]),...akunKu().filter(a=>a.tipe==='Beban'||a.tipe==='Beban Lain').map(a=>[a.id,a.nama])])):''}${akun('akun',j==='transfer'?'Dari':'Lewat')}${j==='transfer'?F('Ke',sel('ke',daftarKas(),'bank')):''}${F('Jumlah',inp('jml','number','','min="1"'))}${F('Keterangan',inp('ket','text'))}</div><div><button class="p" data-act="uang">Simpan</button></div>`)+card('Riwayat',tabel(['Tanggal','No','Keterangan','>Jumlah',''],rows))},
+ return `<div class="grid">${[['Kas',1101],['Bank',1102],...akunKu().filter(a=>a.tipe==='Kas & Bank').map(a=>[a.nama,a.kode])].map(([n,k])=>card('',`<span class="mut">${esc(n)}</span><span class="big">${rp(X.saldo[k]||0)}</span>`)).join('')}</div>`+card('Catat uang',`<div class="grid">${form.edit?'':pilihNomor(j)}${F('Jenis',sel('jenis',[['biaya','Biaya'],['modal','Setor modal'],['prive','Ambil pribadi'],['transfer','Pindah kas ↔ bank']],j,'data-f="jenis"'))}${F('Tanggal',inp('tgl','date',hari))}${j==='biaya'?F('Kategori (pilih atau ketik sendiri)',sel('biaya',[...Object.keys(AKUN).filter(k=>k>6000).map(k=>[k,AKUN[k][0]]),...akunKu().filter(a=>a.tipe==='Beban'||a.tipe==='Beban Lain').map(a=>[a.id,a.nama]),...(form.kategoriBaru?[['baru:'+form.kategoriBaru,form.kategoriBaru]]:[])])):''}${akun('akun',j==='transfer'?'Dari':'Lewat')}${j==='transfer'?F('Ke',sel('ke',daftarKas(),'bank')):''}${F('Jumlah',inp('jml','number','','min="1"'))}${F('Keterangan',inp('ket','text'))}</div><div><button class="p" data-act="uang">Simpan</button></div>`)+card('Riwayat',tabel(['Tanggal','No','Keterangan','>Jumlah',''],rows))},
 'Piutang':X=>tagihan(X,true),'Utang':X=>tagihan(X,false),
 'Penyesuaian Stok'(X){const mode=form.mode||'fisik';const id=brg(form.obarang)?form.obarang:db.barang[0]?.id;
  const rows=X.list.filter(t=>t.jenis==='opname').reverse().map(t=>{const k=X.kartu.find(k=>k.no===t.no&&k.id===t.barang);return[t.tgl,t.no,esc(brg(t.barang).nama),k?(k.q>0?'+':'')+k.q:'0',k?k.sisa:'-',esc(t.ket||''),hapus(t.id)]});
@@ -609,7 +609,12 @@ const act={
  pakai(){if(!perlu(num('pjml')>0,'Isi jumlah saldo yang dipakai.'))return;catat({jenis:'pakai',tgl:val('tgl'),ref:val('pref'),jml:num('pjml')})},
  opname(){const mode=val('mode'),n=num('ojml');if(!perlu(val('ojml')!==''&&(mode==='fisik'?n>=0:n>0),'Isi jumlahnya.'))return;
   catat({jenis:'opname',tgl:val('tgl'),barang:val('obarang'),ket:val('ket'),harga:mode==='kurang'?0:num('oharga'),...(mode==='fisik'?{fisik:n}:{selisih:mode==='tambah'?n:-n})})},
- uang(){const j=val('jenis'),a=val('akun');if(!perlu(num('jml')>0,'Isi jumlah uangnya.'))return;if(j==='transfer'&&!perlu(val('ke')!==a,'Akun tujuan harus beda dengan akun asal.'))return;catat({jenis:j,tgl:val('tgl'),jml:num('jml'),akun:a,...(j==='transfer'?{ke:val('ke')}:{}),ket:val('ket'),biaya:j==='biaya'?(/^\d+$/.test(val('biaya'))?+val('biaya'):val('biaya')):0})},
+ uang(){const j=val('jenis'),a=val('akun');if(!perlu(num('jml')>0,'Isi jumlah uangnya.'))return;if(j==='transfer'&&!perlu(val('ke')!==a,'Akun tujuan harus beda dengan akun asal.'))return;
+  let biaya=0,pra;if(j==='biaya'){const v=val('biaya');if(!perlu(v,'Pilih atau ketik kategori biayanya.'))return;
+   if(v.startsWith('baru:')){const nama=v.slice(5),id='a'+Date.now().toString(36),tgl=val('tgl');let n=6201;while(AKUN[n]||akunKu().some(x=>x.kode===String(n)))n++;biaya=id;
+    pra=()=>{db.akun=db.akun||[];db.akun.push({id,kode:String(n),nama,tipe:'Beban',induk:'',catatan:'',bank:'',rek:'',an:'',saldo:0,tgl});form.kategoriBaru=''}}
+   else biaya=/^\d+$/.test(v)?+v:v}
+  catat({jenis:j,tgl:val('tgl'),jml:num('jml'),akun:a,...(j==='transfer'?{ke:val('ke')}:{}),ket:val('ket'),biaya},pra)},
  bayar(){if(!perlu(num('jml')>0,'Isi jumlah pembayaran.'))return;const ref=val('ref');if(!perlu(ref,'Pilih fakturnya dulu.'))return;const jual=hitung(db).inv[ref].t.jenis==='jual';catat({jenis:'bayar',bt:jual,ref,tgl:val('tgl'),jml:num('jml'),akun:val('akun')})},
  harga(){const n=num('hbaru'),jenis=val('hjenis'),id=val('lihat');if(!perlu(n>0&&val('htgl'),'Isi harga baru dan tanggalnya.'))return;ubah(()=>db.harga.push({barang:id,jenis,toko:jenis==='jual'?val('htoko'):'',tgl:val('htgl'),harga:n,seq:seqHarga()}),'Tersimpan.')},
  barang(){if(!perlu(val('bn').trim()&&num('bj')>0&&num('bb')>0,'Isi nama, harga beli, dan harga jual.'))return;const kode=val('bkode').trim();if(!perlu(!kodeDipakai(kode),'Kode '+kode+' sudah dipakai barang lain.'))return;ubah(()=>tambahBarang(val('bn').trim(),val('bs'),num('bb'),num('bj'),num('bm'),kode),'Tersimpan.')},
@@ -767,20 +772,24 @@ async function unduh(judul,lembar){const lapor=m=>{pesan=m;render();scrollTo(0,0
  catch(e){if(e&&e.code==='declined')return;lapor('Gagal mengekspor: '+((e&&e.message)||e))}}
 function saring(i){const q=(i.value||'').toLowerCase();i.closest('.card').querySelector('.scroll').querySelectorAll('tr').forEach((r,n)=>{if(n)r.hidden=!!q&&!r.textContent.toLowerCase().includes(q)})}
 function pasangCari(){document.querySelectorAll('#main .card .scroll').forEach((s,n)=>{if(s.querySelectorAll('tr').length<7)return;const i=document.createElement('input');i.type='search';i.className='cari';i.placeholder='Cari di tabel ini';i.setAttribute('aria-label','Cari di tabel ini');const k=page+':'+n;i.value=caris[k]||'';i.oninput=()=>{caris[k]=i.value;saring(i)};s.before(i);saring(i);const h=i.previousElementSibling;if(h&&h.tagName==='H2'){const w=document.createElement('div');w.className='judul';h.before(w);w.append(h,i)}})}
-function pasangPilih(){document.querySelectorAll('#main select').forEach(s=>{if(!/^(b\d+|pihak|obarang|lihat|kartu|htoko|ref)$/.test(s.id))return;
+function pasangPilih(){document.querySelectorAll('#main select').forEach(s=>{if(!/^(b\d+|pihak|obarang|lihat|kartu|htoko|ref|biaya)$/.test(s.id))return;const bebas=s.id==='biaya',baru=o=>o.value.startsWith('baru:');
  const label=()=>s.selectedOptions[0]&&s.value!==''?s.selectedOptions[0].text:'';
  let c=$('#'+s.id+'_cari');if(c){c.value=label();return}
  c=document.createElement('input');c.id=s.id+'_cari';c.type='text';c.dataset.cb='1';c.autocomplete='off';c.placeholder=s.value===''&&s.selectedOptions[0]?s.selectedOptions[0].text+' (ketik untuk cari)':'Ketik untuk cari';c.value=label();
  c.setAttribute('role','combobox');c.setAttribute('aria-expanded','false');
  const l=document.createElement('div');l.className='daftar';l.hidden=true;l.setAttribute('role','listbox');let aktif=0,isi=[];
  const tutup=()=>{l.hidden=true;c.setAttribute('aria-expanded','false');c.value=label()};
- const pilih=o=>{s.value=o.value;tutup();s.dispatchEvent(new Event('change',{bubbles:true}))};
+ // ketikan yang tidak ada di daftar dipakai sebagai pilihan baru
+ const ketik=q=>{const t=q.trim().replace(/\s+/g,' ').slice(0,60);let o=[...s.options].find(o=>!baru(o)&&o.text.toLowerCase()===t.toLowerCase());[...s.options].filter(baru).forEach(x=>x.remove());
+  if(!o&&t){o=new Option(t,'baru:'+t);s.add(o)}s.value=o?o.value:'';form.kategoriBaru=o&&baru(o)?t:''};
+ const pilih=o=>{if(bebas&&!baru(o)){[...s.options].filter(baru).forEach(x=>x.remove());form.kategoriBaru=''}s.value=o.value;tutup();s.dispatchEvent(new Event('change',{bubbles:true}))};
  const tandai=()=>[...l.children].forEach((d,n)=>{d.setAttribute('aria-selected',n===aktif);if(n===aktif)d.scrollIntoView({block:'nearest'})});
- const buka=q=>{const kata=q.toLowerCase().split(/\s+/).filter(Boolean);isi=[...s.options].filter(o=>kata.every(k=>o.text.toLowerCase().includes(k))).slice(0,50);aktif=0;
+ const buka=q=>{const kata=q.toLowerCase().split(/\s+/).filter(Boolean);isi=[...s.options].filter(o=>!(bebas&&baru(o))&&kata.every(k=>o.text.toLowerCase().includes(k))).slice(0,50);aktif=0;
   l.textContent='';isi.forEach(o=>{const d=document.createElement('div');d.textContent=o.text;d.setAttribute('role','option');d.onpointerdown=e=>e.preventDefault();d.onclick=e=>{e.preventDefault();e.stopPropagation();pilih(o)};l.append(d)});
+  const b=bebas&&[...s.options].find(baru);if(b){isi.push(b);const d=document.createElement('div');d.textContent='Tambah kategori baru: '+b.text;d.setAttribute('role','option');d.onpointerdown=e=>e.preventDefault();d.onclick=e=>{e.preventDefault();e.stopPropagation();pilih(b)};l.append(d)}
   if(!isi.length){const d=document.createElement('span');d.className='mut';d.textContent='Tidak ditemukan';l.append(d)}
   l.hidden=false;c.setAttribute('aria-expanded','true');tandai()};
- c.onclick=()=>{c.select();buka('')};c.oninput=()=>buka(c.value);c.onblur=()=>setTimeout(tutup,150);
+ c.onclick=()=>{c.select();buka('')};c.oninput=()=>{if(bebas)ketik(c.value);buka(c.value)};c.onblur=()=>setTimeout(tutup,150);
  c.onkeydown=e=>{if(e.key==='Escape')return tutup();if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(l.hidden)return buka('');aktif=Math.max(0,Math.min(isi.length-1,aktif+(e.key==='ArrowDown'?1:-1)));tandai()}else if(e.key==='Enter'&&!l.hidden){e.preventDefault();if(isi[aktif])pilih(isi[aktif])}};
  const w=document.createElement('div');w.className='pilih';s.before(w);w.append(c,s,l);s.hidden=true})}
 
