@@ -26,6 +26,9 @@ HTML, CSS, dan JavaScript tanpa framework. Supabase (Postgres dan Auth) untuk ak
 | `tests/` | tes aturan akses |
 | `PANDUAN.md` | cara memasang dan memulihkan akses |
 
+## Mode demo
+`web/demo.html` bisa dibuka tanpa login. Isinya data karangan, tidak memuat Supabase, dan kembali seperti semula saat dimuat ulang. Kodenya di `src/demo.js` dan ikut dirakit oleh `build.py`.
+
 ## Mengubah dan deploy
 Ubah file di `src/`, jangan `web/app.js` atau `web/index.html` langsung.
 
