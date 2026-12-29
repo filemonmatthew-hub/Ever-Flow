@@ -65,7 +65,6 @@ Cadangan ini ada di database yang sama. Kalau akun Supabase hilang, cadangannya 
 - Aktifkan verifikasi dua langkah di akun Google ortu, Supabase, Vercel, dan GitHub.
 - Paket gratis: project bisa dijeda kalau sepi, dan cadangannya tidak bisa diunduh. Ekspor Excel tiap minggu, atau naik ke Pro.
 - Vercel Hobby hanya untuk pemakaian non-komersial. Untuk dipakai usaha, pindah ke paket berbayar.
-- Ganti `web/vendor/xlsx.full.min.js` (versi 0.18.5, punya celah saat membuka file Excel jebakan) dengan 0.20.3 atau lebih baru dari cdn.sheetjs.com. Sebelum itu, hanya impor file dari Accurate sendiri.
 
 ## Kalau lupa kata sandi perusahaan
 Di SQL Editor (ganti nama dan sandi barunya, lalu ganti lagi dari menu Keamanan):
