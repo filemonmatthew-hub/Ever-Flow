@@ -47,4 +47,4 @@ Di Vercel, sambungkan repo ini dan set **Root Directory** ke `web`.
 
 ## Yang belum
 - Cek "bukan robot" (Turnstile) dan tombol lupa kata sandi.
-- Uji impor dengan file asli dari Accurate dan uji cetak di Epson LX-300.
+- Uji impor dengan file asli dari aplikasi lama dan uji cetak di Epson LX-300.

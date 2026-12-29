@@ -1,6 +1,6 @@
 const AKUN={1101:['Kas','A'],1102:['Bank','A'],1103:['Piutang usaha','A'],1104:['Persediaan barang','A'],1105:['Saldo retur di pemasok','A'],2101:['Utang usaha','L'],2102:['Saldo retur toko','L'],3101:['Modal','E'],3102:['Prive','E'],4101:['Penjualan','R'],4102:['Retur penjualan','R'],5101:['Harga pokok penjualan','X'],5102:['Selisih persediaan','X'],5103:['Retur pembelian','X'],6101:['Biaya gaji','X'],6102:['Biaya sewa','X'],6103:['Biaya listrik & air','X'],6104:['Biaya transportasi','X'],6199:['Biaya lain-lain','X']};
 const KB={kas:1101,bank:1102};
-// Tipe akun perkiraan seperti di Accurate, dan kelompoknya di laporan (A aset, L utang, E modal, R pendapatan, X beban).
+// Tipe akun perkiraan, dan kelompoknya di laporan (A aset, L utang, E modal, R pendapatan, X beban).
 const TIPE_AKUN={'Kas & Bank':'A','Piutang Usaha':'A','Persediaan':'A','Aset Lancar Lainnya':'A','Aset Tetap':'A','Akumulasi Penyusutan':'A','Aset Lainnya':'A','Utang Usaha':'L','Liabilitas Jangka Pendek':'L','Liabilitas Jangka Panjang':'L','Modal':'E','Pendapatan':'R','Harga Pokok Penjualan':'X','Beban':'X','Pendapatan Lain':'R','Beban Lain':'X'};
 function daftarAkun(db){const d={...AKUN};(db.akun||[]).forEach(a=>d[a.kode]=[a.nama,TIPE_AKUN[a.tipe]]);return d}
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);

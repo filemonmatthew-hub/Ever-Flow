@@ -1,6 +1,6 @@
 const AKUN={1101:['Kas','A'],1102:['Bank','A'],1103:['Piutang usaha','A'],1104:['Persediaan barang','A'],1105:['Saldo retur di pemasok','A'],2101:['Utang usaha','L'],2102:['Saldo retur toko','L'],3101:['Modal','E'],3102:['Prive','E'],4101:['Penjualan','R'],4102:['Retur penjualan','R'],5101:['Harga pokok penjualan','X'],5102:['Selisih persediaan','X'],5103:['Retur pembelian','X'],6101:['Biaya gaji','X'],6102:['Biaya sewa','X'],6103:['Biaya listrik & air','X'],6104:['Biaya transportasi','X'],6199:['Biaya lain-lain','X']};
 const KB={kas:1101,bank:1102};
-// Tipe akun perkiraan seperti di Accurate, dan kelompoknya di laporan (A aset, L utang, E modal, R pendapatan, X beban).
+// Tipe akun perkiraan, dan kelompoknya di laporan (A aset, L utang, E modal, R pendapatan, X beban).
 const TIPE_AKUN={'Kas & Bank':'A','Piutang Usaha':'A','Persediaan':'A','Aset Lancar Lainnya':'A','Aset Tetap':'A','Akumulasi Penyusutan':'A','Aset Lainnya':'A','Utang Usaha':'L','Liabilitas Jangka Pendek':'L','Liabilitas Jangka Panjang':'L','Modal':'E','Pendapatan':'R','Harga Pokok Penjualan':'X','Beban':'X','Pendapatan Lain':'R','Beban Lain':'X'};
 function daftarAkun(db){const d={...AKUN};(db.akun||[]).forEach(a=>d[a.kode]=[a.nama,TIPE_AKUN[a.tipe]]);return d}
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
@@ -115,8 +115,8 @@ Stok:['Di sini terlihat sisa barang di gudang.','Modal dihitung FIFO: barang yan
 'Barang & Harga':['Ganti harga lewat "Ubah harga". Harga lama tetap tersimpan.','Faktur yang sudah dibuat tidak ikut berubah.'],
 'Toko & Pemasok':['Tambahkan toko baru di sini sebelum membuat fakturnya.'],
 Laporan:['Pilih jenis laporan dan rentang tanggal.','Tekan "Rincian" untuk melihat fakturnya.'],
-Penomoran:['Atur bentuk nomor untuk tiap jenis transaksi.','Pilih komponennya satu per satu. Contoh hasilnya langsung terlihat.','Untuk melanjutkan nomor dari Accurate, tekan "Ubah" lalu isi "Nomor berikutnya".','Nomor yang sudah dibuat tidak berubah.'],
-'Impor Data':['Di Accurate, buka daftar atau laporan lalu ekspor ke Excel.','Ambil: daftar barang (dengan stok dan harga), daftar pelanggan, daftar pemasok, faktur belum lunas, dan riwayat penjualan.','Pilih filenya di bawah, periksa kolomnya, lalu tekan "Masukkan semua data".','Saldo kas dan bank diisi sendiri lewat Kas & Bank → Setor modal.','Setelah impor, cocokkan total stok, piutang, dan utang dengan Accurate.']};
+Penomoran:['Atur bentuk nomor untuk tiap jenis transaksi.','Pilih komponennya satu per satu. Contoh hasilnya langsung terlihat.','Untuk melanjutkan nomor dari aplikasi lama, tekan "Ubah" lalu isi "Nomor berikutnya".','Nomor yang sudah dibuat tidak berubah.'],
+'Impor Data':['Di aplikasi lama, buka daftar atau laporan lalu ekspor ke Excel.','Ambil: daftar barang (dengan stok dan harga), daftar pelanggan, daftar pemasok, faktur belum lunas, dan riwayat penjualan.','Pilih filenya di bawah, periksa kolomnya, lalu tekan "Masukkan semua data".','Saldo kas dan bank diisi sendiri lewat Kas & Bank → Setor modal.','Setelah impor, cocokkan total stok, piutang, dan utang dengan aplikasi lama.']};
 let bantu=false,caris={};
 const tips=p=>bantu&&TIPS[p]?`<details class="tip" open><summary>Cara pakai halaman ini</summary><ol>${TIPS[p].map(t=>`<li>${t}</li>`).join('')}</ol></details>`:'';
 const tag=(j,t)=>`<span class="tag ${j}">${t}</span>`;
@@ -175,7 +175,7 @@ function penomoranHalaman(){const n=form.n=form.n||AWAL_NOMOR(),lama=n.id&&(db.n
  if(lama){const per=[...new Set([...semuaCatatan().filter(t=>t.nid===lama.id).map(t=>periode(lama,t.tgl)),...Object.keys(lama.lanjut||{}),periode(lama,hari)])].sort().reverse();
   const teks=k=>k==='semua'?'Semua':tglTeks(k);
   counter=card('Counter per periode',tabel(['Periode','>Nomor terakhir','>Berikutnya'],per.map(k=>{const c=counterAkhir(lama,k);return[teks(k),c||'-',c+1]}))
-   +`<div class="grid">${F('Periode dari tanggal',inp('ct','date',hari))}${F('Nomor berikutnya',inp('cn','number','','min="1" placeholder="misal 124"'))}</div><span class="mut">Dipakai untuk melanjutkan nomor dari Accurate. Nomor yang sudah terpakai tidak bisa diulang.</span><div><button data-act="simpanCounter">Simpan counter</button></div>`)}
+   +`<div class="grid">${F('Periode dari tanggal',inp('ct','date',hari))}${F('Nomor berikutnya',inp('cn','number','','min="1" placeholder="misal 124"'))}</div><span class="mut">Dipakai untuk melanjutkan nomor dari aplikasi lama. Nomor yang sudah terpakai tidak bisa diulang.</span><div><button data-act="simpanCounter">Simpan counter</button></div>`)}
  return card(lama?'Ubah penomoran':'Penomoran baru',`<div class="grid">${F('Nama',inp('nnama','text',n.nama,'maxlength="60" data-n="nama" placeholder="Faktur Penjualan"'))}${F('Tipe transaksi',sel('ntipe',Object.entries(TRANSAKSI).map(([k,t])=>[k,t[0]]),n.tipe,'data-n="tipe"'))}${F('Tipe penomoran',sel('nreset',Object.entries(RESET),n.reset,'data-n="reset"'))}${F('Jumlah digit counter',inp('ndigit','number',n.digit,'min="1" max="10" data-n="digit"'))}</div>
  <div class="grid">${F('Komponen penomoran',sel('bk',Object.entries(BAGIAN),k,'data-f="bk"'))}${k==='teks'?F('Isi teks',inp('bv','text','','maxlength="12" placeholder="SI atau . atau /"')):''}</div><div><button data-act="tambahBagian">+ Tambah komponen</button></div>
  <span class="mut">Geser komponen untuk mengubah urutannya.</span>
@@ -500,7 +500,7 @@ document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.datase
  if(k==='sub')form.a.sub=e.target.checked;else form.a[k]=e.target.value;
  if(k==='tipe')form.a.induk='';if(k==='tipe'||k==='sub'){segar=true;render()}});
 
-/* ---- impor file Accurate (Excel/CSV) ---- */
+/* ---- impor file Excel/CSV ---- */
 const FIELD={barang:['Nama barang','namabarang namaproduk namabarangjasa barang produk deskripsibarang keteranganbarang'],satuan:['Satuan','satuan unit'],stok:['Stok','stok saldostok jumlahstok kuantitas qty'],beli:['Harga beli','hargabeli hargapokok hargamodal biayasatuan'],jual:['Harga jual','hargajual hargajualdefault hargasatuan harga'],
  toko:['Nama toko','namapelanggan pelanggan namatoko namacustomer customer'],pemasok:['Nama pemasok','namapemasok pemasok namavendor vendor supplier'],alamat:['Alamat','alamat alamatpenagihan'],telp:['Telepon','telepon notelp nohp handphone hp telp'],
  no:['No faktur','nofaktur nomorfaktur noinvoice nomor no'],tgl:['Tanggal','tanggal tgl tglfaktur tanggalfaktur'],tempo:['Jatuh tempo','jatuhtempo tgljatuhtempo tanggaljatuhtempo'],sisa:['Sisa tagihan','sisapiutang sisautang sisatagihan sisa terutang saldo piutang utang'],qty:['Jumlah','kuantitas qty jumlah jml'],total:['Total','total totalharga nilai subtotal']};
@@ -547,11 +547,11 @@ function imporSemua(){const pakai=sheets.filter(s=>s.tipe!=='lewati').sort((a,b)
   if(!Object.values(hit).some(x=>x))throw Error('Tidak ada data baru yang terbaca. Cek pilihan jenis dan kolomnya.');
  },'Tersimpan.');
  if(ok){hasil=`Masuk: ${hit.barang} barang, ${hit.toko} toko, ${hit.pemasok} pemasok, ${hit.piutang} faktur piutang, ${hit.utang} faktur utang, ${hit.jual} baris riwayat penjualan. Dilewati (dobel atau tidak lengkap): ${lewat[0]}.`;sheets=[];render()}}
-function halImpor(){const form=card('1. Pilih file dari Accurate',`<input id="file" type="file" accept=".xlsx,.xls,.csv" multiple><span class="mut">Boleh pilih beberapa file sekaligus. File dibaca di perangkat ini, tidak dikirim ke mana pun.</span>`);
+function halImpor(){const form=card('1. Pilih file Excel atau CSV',`<input id="file" type="file" accept=".xlsx,.xls,.csv" multiple><span class="mut">Boleh pilih beberapa file sekaligus. File dibaca di perangkat ini, tidak dikirim ke mana pun.</span>`);
  const daftar=sheets.map((s,i)=>card(esc(s.nama),`<div class="grid">${F('Isi lembar ini',sel('tp'+i,Object.entries(TIPE).map(([k,t])=>[k,t[0]]),s.tipe,`data-sh="${i}" data-f2="tipe"`))}${TIPE[s.tipe][1].map(f=>F(FIELD[f][0],sel('k'+i+f,[[-1,'(tidak ada)'],...s.head.map((h,j)=>[j,h])],s.peta[f],`data-sh="${i}" data-f2="${f}"`))).join('')}</div>${kurang(s).length?`<span class="bad">Belum dipilih: ${kurang(s).join(', ')}</span>`:''}${s.tipe==='lewati'?'':`<span class="mut">${s.rows.length} baris. Contoh 3 baris pertama:</span>`+tabel(TIPE[s.tipe][1].map(f=>FIELD[f][0]),s.rows.slice(0,3).map(r=>TIPE[s.tipe][1].map(f=>esc(ambil(s,r,f)??''))))}`)).join('');
  const tombol=sheets.length?card('2. Periksa lalu masukkan',`<div class="grid">${F('Tanggal mulai pakai (saldo awal)',inp('tglawal','date',tglAwal,'data-f2="tglawal"'))}</div>${db.contoh?`<label class="cek"><input type="checkbox" data-f2="ganti" ${ganti?'checked':''}> Hapus data contoh dulu</label>`:''}<div><button class="p" data-act="impor2">Masukkan semua data</button></div>`):'';
  const arsip=db.arsip||[],grup=(f)=>{const g={};arsip.forEach(a=>{const x=g[f(a)]=g[f(a)]||[0,0];x[0]+=a.qty;x[1]+=a.total});return Object.entries(g).sort((a,b)=>b[1][1]-a[1][1]).map(([k,v])=>[esc(k),v[0],rp(v[1])])};
- return (hasil?`<div class="msg">${esc(hasil)}</div>`:'')+form+daftar+tombol+(arsip.length?card('Arsip penjualan dari Accurate',`<span class="mut">Hanya untuk dilihat. Tidak mengubah stok, kas, atau laporan keuangan.</span>${tabel(['Bulan','>Jumlah','>Nilai'],grup(a=>a.tgl.slice(0,7)))}${tabel(['Toko','>Jumlah','>Nilai'],grup(a=>a.toko))}${tabel(['Barang','>Jumlah','>Nilai'],grup(a=>a.barang))}`):'');}
+ return (hasil?`<div class="msg">${esc(hasil)}</div>`:'')+form+daftar+tombol+(arsip.length?card('Arsip penjualan dari aplikasi lama',`<span class="mut">Hanya untuk dilihat. Tidak mengubah stok, kas, atau laporan keuangan.</span>${tabel(['Bulan','>Jumlah','>Nilai'],grup(a=>a.tgl.slice(0,7)))}${tabel(['Toko','>Jumlah','>Nilai'],grup(a=>a.toko))}${tabel(['Barang','>Jumlah','>Nilai'],grup(a=>a.barang))}`):'');}
 document.addEventListener('change',e=>{if(!db)return;const t=e.target,f=t.dataset.f2;if(t.id==='file'){hasil='';return bacaFile([...t.files])}if(!f)return;
  if(f==='tglawal')tglAwal=t.value;else if(f==='ganti')ganti=t.checked;else{const s=sheets[t.dataset.sh];if(f==='tipe')s.tipe=t.value;else s.peta[f]=+t.value}pesan='';render()});
 

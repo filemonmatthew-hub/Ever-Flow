@@ -104,7 +104,7 @@ Menu **Penomoran** mengatur bentuk nomor tiap jenis transaksi: nama, tipe transa
 - Urutan komponen bisa diubah dengan digeser.
 - Tanpa pengaturan, nomor tetap standar (PJ-001, PB-001, dan seterusnya).
 - Kalau satu jenis punya lebih dari satu penomoran, pilih di kotak **Nomor** pada formulirnya.
-- Untuk melanjutkan nomor dari Accurate: tekan **Ubah** pada penomorannya, lalu isi **Nomor berikutnya** di "Counter per periode".
+- Untuk melanjutkan nomor dari aplikasi lama: tekan **Ubah** pada penomorannya, lalu isi **Nomor berikutnya** di "Counter per periode".
 - Nomor transaksi yang sudah tersimpan tidak berubah.
 
 ## Log aktivitas
