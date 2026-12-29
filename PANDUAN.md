@@ -1,0 +1,65 @@
+# Buku Distributor online: cara memasang
+
+Pakai data contoh dulu. Jangan masukkan data asli ortu sebelum semua langkah selesai.
+Nama menu di dashboard bisa sedikit berbeda.
+
+## 1. Project Supabase
+Sudah dibuat: `buku-distributor` (Singapore), tabel dan aturan akses dua lapis sudah terpasang.
+Aktifkan verifikasi dua langkah di akun Supabase.
+
+## 2. Email konfirmasi lewat Gmail
+Satu Gmail pengirim dipakai untuk semua perusahaan. Orang yang daftar boleh pakai email apa saja.
+1. Di Gmail pengirim: aktifkan verifikasi 2 langkah, lalu buat "App password".
+2. Supabase > Authentication > Emails > SMTP Settings: nyalakan custom SMTP.
+   Host `smtp.gmail.com`, port `465`, Sender email dan Username = alamat Gmail itu, password = App password.
+   App password hanya ditempel di Supabase, jangan di file aplikasi atau di chat.
+3. Authentication > Sign In / Providers: Email nyala, "Allow new users to sign up" nyala,
+   **"Confirm email" harus nyala**. Panjang kata sandi minimal 8.
+
+## 3. Sambungkan aplikasi
+Sudah diisi di `web/config.js` dan `web/vercel.json`.
+
+## 4. Pasang di Vercel
+    cd web
+    npx vercel --prod
+Salin alamat hasilnya ke Supabase > Authentication > URL Configuration (Site URL dan Redirect URLs).
+
+## Login dengan Google (opsional, setelah langkah 4)
+1. Buka https://console.cloud.google.com, buat project baru.
+2. Menu "Google Auth Platform": isi nama aplikasi dan email, pilih audience **External**, lalu **Publish app**.
+3. Clients > Create client > **Web application**.
+   - Authorized JavaScript origins: alamat web dari Vercel.
+   - Authorized redirect URIs: `https://khwqrmhjmlfprwvlyvia.supabase.co/auth/v1/callback`
+4. Salin Client ID dan Client Secret ke Supabase > Authentication > Sign In / Providers > Google, lalu nyalakan.
+   Client Secret hanya ditempel di Supabase.
+5. Muat ulang web: tombol "Masuk dengan Google" muncul sendiri.
+
+## 5. Uji coba
+- [ ] Daftar akun pertama, klik tautan di email, lalu masuk.
+- [ ] Buat perusahaan, isi kata sandi perusahaan dan jumlah orang.
+- [ ] Di menu Keamanan, tambahkan email orang kedua. Orang itu daftar akun sendiri, lalu pilih perusahaan.
+- [ ] Email yang tidak ditambahkan tidak melihat perusahaan itu.
+- [ ] Data yang diisi di laptop muncul di HP.
+
+## Sebelum dipakai dengan data asli
+- Aktifkan verifikasi dua langkah di akun Google ortu, Supabase, Vercel, dan GitHub.
+- Paket gratis: project bisa dijeda kalau sepi, dan cadangannya tidak bisa diunduh. Ekspor Excel tiap minggu, atau naik ke Pro.
+- Vercel Hobby hanya untuk pemakaian non-komersial. Untuk dipakai usaha, pindah ke paket berbayar.
+- Ganti `web/vendor/xlsx.full.min.js` (versi 0.18.5, punya celah saat membuka file Excel jebakan) dengan 0.20.3 atau lebih baru dari cdn.sheetjs.com. Sebelum itu, hanya impor file dari Accurate sendiri.
+
+## Kalau lupa kata sandi perusahaan
+Di SQL Editor (ganti nama dan sandi barunya, lalu ganti lagi dari menu Keamanan):
+
+    update private.sandi_usaha set hash = extensions.crypt('sandi-sementara-baru', extensions.gen_salt('bf', 10))
+    where usaha_id = (select id from public.usaha where nama = 'NAMA PERUSAHAAN');
+    delete from private.percobaan;
+
+Kalau ada dua perusahaan bernama sama, pakai id-nya dari tabel `usaha`.
+
+## Kalau lupa kata sandi akun
+Belum ada tombol "lupa kata sandi" di aplikasi. Hubungi pengelola untuk menyetel ulang lewat Supabase.
+
+## Kalau HP hilang atau akun dibobol
+Ganti kata sandi akun dan perusahaan, lalu keluarkan sesi:
+
+    delete from private.sesi where email = 'email@gmail.com';
