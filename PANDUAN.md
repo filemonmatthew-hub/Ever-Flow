@@ -88,6 +88,10 @@ Ganti kata sandi akun dan perusahaan, lalu keluarkan sesi:
 
     delete from private.sesi where email = 'email@gmail.com';
 
+## Data contoh
+
+Di perusahaan yang masih kosong, buka **Impor Data** lalu tekan **Isi data contoh lengkap**. Semua menu terisi data karangan untuk uji coba. Jangan dipakai di perusahaan asli.
+
 ## Akun perkiraan
 
 Menu **Akun Perkiraan** (di Lainnya) berisi akun bawaan dan akun buatan sendiri: tipe akun, kode, nama, sub akun, catatan, informasi bank, dan saldo awal.

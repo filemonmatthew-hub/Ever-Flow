@@ -205,7 +205,7 @@ function hero(X){const bln=[];for(let i=5;i>=0;i--){const t=new Date(d.getFullYe
  const pendek=v=>v>=1e6?(v/1e6).toLocaleString('id-ID',{maximumFractionDigits:1})+' jt':v?Math.round(v/1e3)+' rb':'0';
  return card('Penjualan 6 bulan terakhir',`<div><span class="mut">Bulan ini</span><div class="big">${rp(n[5])}</div></div><div class="chart" role="img" aria-label="${bln.map((b,i)=>b[1]+' '+rp(n[i])).join(', ')}">${bln.map((b,i)=>`<div title="${rp(n[i])}"><b>${pendek(n[i])}</b><i style="height:${Math.round(n[i]/m*90)}px"></i>${b[1]}</div>`).join('')}</div>`)}
 const view={
-'Impor Data':()=>card('Ekspor semua data',`<span class="mut">Satu file Excel berisi barang, toko, pemasok, transaksi, stok, faktur, jurnal, dan riwayat harga. Simpan rutin sebagai cadangan.</span><div class="row"><button class="p" data-act="eksporSemua">Ekspor semua ke Excel</button></div>`)+halImpor(),
+'Impor Data':()=>kartuContoh()+card('Ekspor semua data',`<span class="mut">Satu file Excel berisi barang, toko, pemasok, transaksi, stok, faktur, jurnal, dan riwayat harga. Simpan rutin sebagai cadangan.</span><div class="row"><button class="p" data-act="eksporSemua">Ekspor semua ke Excel</button></div>`)+halImpor(),
 'Menu':()=>GRUP.map(([g,a])=>(g?`<h2>${g}</h2>`:'')+`<div class="menu">${a.map(tombolMenu).join('')}</div>`).join(''),
 'Panduan':()=>card('Urutan kerja sehari-hari','<ol><li>Barang datang dari pemasok: catat di Pembelian.</li><li>Toko pesan barang: catat di Pesanan Penjualan. Setelah diproses, jadikan faktur lalu cetak.</li><li>Toko membayar: catat di Piutang.</li><li>Ada retur: catat di Retur.</li><li>Keluar uang untuk bensin, gaji, dan lain-lain: catat di Kas & Bank.</li></ol>')+card('Kalau salah input','<span>Cari di bagian Riwayat, tekan "Ubah", perbaiki, lalu simpan. Untuk menghapus, tekan "Hapus" dua kali. Faktur yang sudah ada pembayaran atau retur tidak bisa dihapus sebelum itu dihapus dulu.</span>')+card('Tulisan terlalu kecil?',`<div><button data-act="huruf">${besar?'Kembali ke huruf biasa':'Perbesar tulisan'}</button></div>`),
 'Ringkasan'(X){const s=X.saldo,inv=Object.values(X.inv),lr=labaRugi(X.jurnal,hari.slice(0,8)+'01',hari,daftarAkun(db));
@@ -302,6 +302,13 @@ function tambahBarang(nama,sat,beli,jualH,min){const id='b'+Date.now()+Math.rand
  [['beli',beli],['jual',jualH]].forEach(([jenis,harga])=>db.harga.push({barang:id,jenis,toko:'',tgl:hari,harga,seq:seqHarga()}))}
 function salin(s){const gagal=()=>{pesan='Tidak bisa menyalin otomatis. Blok teksnya lalu salin manual.';render()};try{navigator.clipboard.writeText(s).then(()=>{pesan='Tersimpan di clipboard.';render()},gagal)}catch(e){gagal()}}
 const act={
+ isiContoh(){if(!perlu(masihKosong(),'Data contoh hanya bisa diisi di perusahaan yang masih kosong.'))return;
+  if(yakin!=='isiContoh'){yakin='isiContoh';return render()}yakin='';
+  if(ubah(()=>{const d=contohLengkap(hari),antre=[...d.pesanan,...d.trx].sort((a,b)=>a.tgl.localeCompare(b.tgl)),lama={akun:db.akun||[],nomor:db.nomor||[]},asal={};d.trx.forEach(t=>asal[t.id]=t);
+    db={...d,trx:[],pesanan:[],akun:[...lama.akun,...d.akun.filter(a=>!lama.akun.some(x=>x.kode===a.kode))],nomor:[...lama.nomor,...d.nomor.filter(n=>!lama.nomor.some(x=>x.tipe===n.tipe))]};
+    // nomor diberikan urut tanggal, mengikuti penomoran yang berlaku
+    antre.forEach(o=>{const pesanan=o.status!==undefined,tipe=pesanan?(o.jenis==='jual'?'so':'po'):tipeDari({...o,bt:o.jenis==='bayar'&&asal[o.ref].jenis!=='beli'&&asal[o.ref].arah!=='beli'});
+     (pesanan?db.pesanan:db.trx).push(o.no?o:{...o,...buatNomor(tipe,o.tgl)})})},'Tersimpan. Data contoh sudah diisi di semua menu.')){form={items:[{}]};segar=true;render()}},
  tabAkun(t){form.tab=t;segar=true;render()},
  ubahAkun(id){const a=akunKu().find(x=>x.id===id);if(!a)return;form={items:[{}],a:{...a,sub:!!a.induk}};segar=true;render();scrollTo(0,0)},
  batalAkun(){form={items:[{}]};segar=true;render()},
@@ -424,6 +431,10 @@ document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.a;if(!db||!k||!form.a)return;
  if(k==='sub')form.a.sub=e.target.checked;else form.a[k]=e.target.value;
  if(k==='tipe')form.a.induk='';if(k==='tipe'||k==='sub'){segar=true;render()}});
+
+const masihKosong=()=>!['barang','trx','pesanan','pelanggan','pemasok'].some(k=>(db[k]||[]).length);
+const kartuContoh=()=>card('Data contoh untuk uji coba',masihKosong()?`<span class="mut">Mengisi semua menu dengan barang, toko, transaksi, dan akun karangan. Pakai di perusahaan khusus tes, jangan di perusahaan asli.</span><div><button class="p" data-act="isiContoh">${yakin==='isiContoh'?'Yakin? Tekan sekali lagi':'Isi data contoh lengkap'}</button></div>`
+ :'<span class="mut">Hanya bisa diisi di perusahaan yang masih kosong. Untuk mencoba: Keamanan → Ganti perusahaan → buat perusahaan baru.</span>');
 
 /* ---- impor file Excel/CSV ---- */
 const FIELD={barang:['Nama barang','namabarang namaproduk namabarangjasa barang produk deskripsibarang keteranganbarang'],satuan:['Satuan','satuan unit'],stok:['Stok','stok saldostok jumlahstok kuantitas qty'],beli:['Harga beli','hargabeli hargapokok hargamodal biayasatuan'],jual:['Harga jual','hargajual hargajualdefault hargasatuan harga'],
