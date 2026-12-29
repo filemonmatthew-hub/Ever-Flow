@@ -18,6 +18,12 @@ create table private.percobaan(usaha_id uuid not null references public.usaha on
 create table private.sesi(session_id text not null, usaha_id uuid not null references public.usaha on delete cascade,
   email text not null, sampai timestamptz not null, primary key (session_id, usaha_id));
 
+-- hanya email di daftar ini yang boleh membuat perusahaan
+create table private.pembuat(email text primary key check (email = lower(email)));
+-- satu cadangan per hari, disimpan 30 hari; tidak bisa disentuh dari aplikasi
+create table private.cadangan(usaha_id uuid not null references public.usaha on delete cascade, tanggal date not null,
+  versi int not null, isi jsonb not null, primary key (usaha_id, tanggal));
+
 create function private.email() returns text language sql stable set search_path = '' as $$
   select case when coalesce(auth.jwt()->>'is_anonymous','false') <> 'true' then lower(auth.jwt()->>'email') end $$;
 
@@ -61,6 +67,10 @@ begin
     insert into public.riwayat(usaha_id, versi, isi, diubah_oleh, diubah_pada)
     values (p_usaha, lama.versi, lama.isi, lama.diubah_oleh, lama.diubah_pada);
     delete from public.riwayat r where r.usaha_id = p_usaha and r.versi <= lama.versi - 100;
+    -- keadaan sebelum perubahan pertama hari itu (waktu Jakarta)
+    insert into private.cadangan values (p_usaha, (now() at time zone 'Asia/Jakarta')::date, lama.versi, lama.isi)
+    on conflict do nothing;
+    delete from private.cadangan c where c.usaha_id = p_usaha and c.tanggal < (now() at time zone 'Asia/Jakarta')::date - 30;
   end if;
   update public.data d set isi = p_isi, versi = p_versi + 1, diubah_oleh = private.email(), diubah_pada = now()
    where d.usaha_id = p_usaha;
@@ -74,6 +84,7 @@ create function public.buat_usaha(p_nama text, p_sandi text, p_maks int) returns
 declare e text := private.email(); u uuid;
 begin
   if e is null then raise exception 'ditolak'; end if;
+  if not exists(select 1 from private.pembuat p where p.email = e) then raise exception 'belum diizinkan'; end if;
   if length(trim(coalesce(p_nama,''))) not between 1 and 80 then raise exception 'nama kosong atau terlalu panjang'; end if;
   perform private.cek_sandi(p_sandi);
   perform pg_advisory_xact_lock(hashtext(e));

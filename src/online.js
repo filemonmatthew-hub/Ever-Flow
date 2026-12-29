@@ -45,11 +45,11 @@ const langkah={
  async buka(){const r=await perluData(sb.rpc('masuk_usaha',{p_usaha:pilih.id,p_sandi:isi_('su')}));if(r==='ok')return muat(pilih);
   layarSandi(r==='tunggu'?'Terlalu sering salah. Coba lagi 15 menit lagi.':r==='salah'?'Kata sandi perusahaan salah.':'Akses ditolak.')},
  async buat(){const nama=isi_('nu').trim(),a=isi_('su'),maks=+isi_('mk'),g=!nama?'Isi nama perusahaan.':sandiBaru(a,isi_('su2'))||(maks>=1&&maks<=10&&Number.isInteger(maks)?'':'Jumlah orang 1 sampai 10.');if(g)return layarBuat(g);
-  const id=await perluData(sb.rpc('buat_usaha',{p_nama:nama,p_sandi:a,p_maks:maks}));await muat({id,nama})}};
+  let id;try{id=await perluData(sb.rpc('buat_usaha',{p_nama:nama,p_sandi:a,p_maks:maks}))}catch(e){if(e.message.includes('belum diizinkan'))return layarBuat('Email ini belum diizinkan membuat perusahaan. Hubungi pengelola Ever-Flow.');throw e}await muat({id,nama})}};
 async function jalan(k,b){if(sibuk)return;sibuk=true;try{await langkah[k](b)}catch(e){layarMasuk('Gagal: '+e.message)}sibuk=false}
 
 async function muatIsi(){const r=await perluData(sb.from('data').select('isi,versi').eq('usaha_id',usahaId).single());
- versi=r.versi;return r.isi&&r.isi.trx?r.isi:{arsip:[],barang:[],harga:[],pelanggan:[],pemasok:[],trx:[]}}
+ versi=r.versi;return r.isi&&r.isi.trx?bersihkan(r.isi):{arsip:[],barang:[],harga:[],pelanggan:[],pemasok:[],trx:[]}}
 async function ambilAnggota(){const u=await perluData(sb.from('usaha').select('nama,maks').eq('id',usahaId).single()),
   akun=await perluData(sb.from('anggota').select('email,pemilik').eq('usaha_id',usahaId));
  brankas={usaha:u.nama,maks:u.maks,akun,pemilik:akun.some(x=>x.email===aktifNama&&x.pemilik)}}

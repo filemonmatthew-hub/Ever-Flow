@@ -10,7 +10,10 @@ const sebagai=async(role,email,sid=email)=>{await db.exec('reset role');await db
 const coba=async(nama,sql,p)=>{try{const r=await db.query(sql,p);console.log(nama,'->',JSON.stringify(r.rows).slice(0,90));return r.rows}catch(e){console.log(nama,'-> DITOLAK:',e.message)}};
 const A='bapak@gmail.com',B='ibu@gmail.com',X='asing@gmail.com',baca='select nama from usaha';
 await sebagai('anon',A);await coba('anon buat','select buat_usaha($1,$2,2)',['X','12345678']);await coba('anon daftar','select * from daftar_usaha()');await coba('anon baca',baca);
-await sebagai('authenticated',A);await coba('sandi pendek',"select buat_usaha('UD Uji','123',2)");
+await sebagai('authenticated',A);
+await coba('belum diizinkan',"select buat_usaha('UD Uji','sandi-usaha',2)");
+await db.exec('reset role');await db.query('insert into private.pembuat values ($1)',[A]);await sebagai('authenticated',A);
+await coba('sandi pendek',"select buat_usaha('UD Uji','123',2)");
 const uid=(await coba('buat usaha',"select buat_usaha('UD Uji','sandi-usaha',2) id"))[0].id;
 const M=(s)=>['select masuk_usaha($1,$2) r',[uid,s]],simpan=v=>['select simpan_data($1,$2,$3)',[uid,v,'{"trx":[]}']];
 await coba('pemilik baca',baca);await coba('simpan v0',...simpan(0));await coba('simpan v0 lagi',...simpan(0));
@@ -23,3 +26,7 @@ await sebagai('authenticated',A);await coba('keluarkan ibu','select hapus_anggot
 await sebagai('authenticated',B);await coba('ibu setelah dikeluarkan',baca);
 await sebagai('authenticated',A,'sesi-baru');await coba('sesi baru tanpa sandi',baca);for(let i=1;i<=5;i++)await coba('salah '+i,...M('tebak-tebak'));await coba('benar saat terkunci',...M('sandi-usaha'));
 await db.exec('reset role;delete from private.percobaan');await sebagai('authenticated',A);await coba('ganti sandi','select ganti_sandi_usaha($1,$2,$3)',[uid,'sandi-usaha','sandi-baru-9']);await coba('tutup sesi','select tutup_sesi()');await coba('setelah keluar',baca);
+await db.exec('reset role;delete from private.percobaan');await sebagai('authenticated',A,'s3');await coba('masuk lagi',...M('sandi-baru-9'));
+for(let v=1;v<=105;v++)await db.query(...simpan(v));
+await coba('baca cadangan','select * from private.cadangan');await coba('hapus cadangan','delete from private.cadangan');await coba('tambah pembuat',`insert into private.pembuat values ('asing@gmail.com')`);
+await db.exec('reset role');await coba('cadangan tetap ada setelah 105x simpan','select versi,isi from private.cadangan');await coba('riwayat tersisa','select count(*),min(versi) from public.riwayat');

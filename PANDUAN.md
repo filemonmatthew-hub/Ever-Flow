@@ -34,6 +34,26 @@ Salin alamat hasilnya ke Supabase > Authentication > URL Configuration (Site URL
    Client Secret hanya ditempel di Supabase.
 5. Muat ulang web: tombol "Masuk dengan Google" muncul sendiri.
 
+## Mengizinkan orang membuat perusahaan
+Hanya email yang terdaftar yang bisa membuat perusahaan. Orang yang sekadar ditambahkan ke perusahaan tidak perlu ini.
+Di SQL Editor Supabase (huruf kecil semua):
+
+    insert into private.pembuat values ('email@gmail.com');
+
+## Memulihkan data dari cadangan
+Database menyimpan satu cadangan per hari ubah, 30 hari terakhir. Lihat dulu tanggalnya:
+
+    select tanggal, versi from private.cadangan
+    where usaha_id = (select id from public.usaha where nama = 'NAMA PERUSAHAAN') order by tanggal desc;
+
+Lalu pulihkan (ganti nama dan tanggalnya), kemudian muat ulang aplikasi:
+
+    update public.data d set isi = c.isi, versi = d.versi + 1, diubah_pada = now()
+    from private.cadangan c, public.usaha u
+    where u.nama = 'NAMA PERUSAHAAN' and c.usaha_id = u.id and d.usaha_id = u.id and c.tanggal = '2026-12-29';
+
+Cadangan ini ada di database yang sama. Kalau akun Supabase hilang, cadangannya ikut hilang, jadi tetap ekspor Excel tiap minggu.
+
 ## 5. Uji coba
 - [ ] Daftar akun pertama, klik tautan di email, lalu masuk.
 - [ ] Buat perusahaan, isi kata sandi perusahaan dan jumlah orang.
