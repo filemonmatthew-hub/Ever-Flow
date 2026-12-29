@@ -54,15 +54,15 @@ function contohLengkap(hari){
  belum(jual).forEach((f,n)=>{const u=umur(f);if(u>50&&n%4!==0)bayar(f,H(u-20),sisa[f.id],pilih(['kas','ca1']));else if(u>15&&n%3===0)bayar(f,H(u-10),Math.round(sisa[f.id]/2),'ca2')});
  belum(beli).forEach((f,n)=>{const u=umur(f);if(u>60&&n%3!==0)bayar(f,H(u-30),sisa[f.id],'bank');else if(u>12)bayar(f,H(u-8),Math.round(sisa[f.id]/3),'ca1')});
  // retur: potong faktur, dan lebihnya jadi saldo yang dipakai di faktur lain
- const retur=(arah,pihak,ref,hr,jml,ket)=>T(H(hr),'retur',{arah,pihak,ref,jml,ket});
+ const retur=(arah,pihak,ref,hr,jml,ket,baik=0)=>T(H(hr),'retur',{arah,pihak,ref,jml,baik,rusak:jml-baik,ket});
  const pakaiSaldo=(daftar,arah,prefix)=>{
   const sisaCukup=(f,n)=>sisa[f.id]>=n;
   for(const lunas of daftar.filter(f=>sisa[f.id]===0&&umur(f)>25)){
    const lain=daftar.find(f=>f.pihak===lunas.pihak&&f.id!==lunas.id&&sisaCukup(f,60000)&&umur(f)<umur(lunas)&&umur(f)>3);if(!lain)continue;
    retur(arah,lunas.pihak,lunas.id,umur(lain)-1,60000,prefix+' setelah faktur lunas');sisa[lain.id]-=50000;T(H(umur(lain)-2),'pakai',{ref:lain.id,jml:50000});return}};
  pakaiSaldo(jual,'jual','Barang rusak');pakaiSaldo(beli,'beli','Barang cacat');
- [[jual,'jual','Kipas tidak berputar',75000],[jual,'jual','Lampu pecah saat kirim',125000],[beli,'beli','Kabel salah ukuran',285000]].forEach(([daftar,arah,ket,jml],n)=>{
-  const f=daftar.filter(f=>sisa[f.id]>jml&&umur(f)>6&&umur(f)<90)[n%2];if(f){sisa[f.id]-=jml;retur(arah,f.pihak,f.id,umur(f)-4,jml,ket)}});
+ [[jual,'jual','Kipas tidak berputar',75000,0],[jual,'jual','Lampu pecah, sebagian salah kirim',125000,50000],[beli,'beli','Kabel salah ukuran',285000,285000]].forEach(([daftar,arah,ket,jml,baik],n)=>{
+  const f=daftar.filter(f=>sisa[f.id]>jml&&umur(f)>6&&umur(f)<90)[n%2];if(f){sisa[f.id]-=jml;retur(arah,f.pihak,f.id,umur(f)-4,jml,ket,baik)}});
  // biaya, ambil pribadi, pindah dana, penyesuaian stok
  for(let hr=165;hr>0;hr-=30){T(H(hr),'biaya',{biaya:6101,jml:2500000,akun:'bank',ket:'Gaji karyawan'});T(H(hr-2),'biaya',{biaya:6103,jml:650000+R(5)*25000,akun:'ca1',ket:'Listrik dan air'});
   T(H(hr-5),'biaya',{biaya:6104,jml:250000+R(6)*10000,akun:'kas',ket:'Bensin antar barang'});T(H(hr-6),'biaya',{biaya:'ca7',jml:60000+R(5)*5000,akun:'ca3',ket:'Parkir dan tol'})}
