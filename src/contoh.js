@@ -54,7 +54,7 @@ function contohLengkap(hari){
  belum(jual).forEach((f,n)=>{const u=umur(f);if(u>50&&n%4!==0)bayar(f,H(u-20),sisa[f.id],pilih(['kas','ca1']));else if(u>15&&n%3===0)bayar(f,H(u-10),Math.round(sisa[f.id]/2),'ca2')});
  belum(beli).forEach((f,n)=>{const u=umur(f);if(u>60&&n%3!==0)bayar(f,H(u-30),sisa[f.id],'bank');else if(u>12)bayar(f,H(u-8),Math.round(sisa[f.id]/3),'ca1')});
  // retur: potong faktur, dan lebihnya jadi saldo yang dipakai di faktur lain
- const retur=(arah,pihak,ref,hr,jml,ket,baik=0)=>T(H(hr),'retur',{arah,pihak,ref,jml,dari:'faktur',items:[{id:db.trx.find(t=>t.id===ref).items[0].id,qty:1,harga:jml,kondisi:baik?'baik':'rusak'}],ket});
+ const retur=(arah,pihak,ref,hr,jml,ket,baik=0)=>T(H(hr),'retur',{arah,pihak,ref,jml,dari:'faktur',kondisi:baik?'baik':'rusak',items:[{id:db.trx.find(t=>t.id===ref).items[0].id,qty:1,harga:jml}],ket});
  const pakaiSaldo=(daftar,arah,prefix)=>{
   const sisaCukup=(f,n)=>sisa[f.id]>=n;
   for(const lunas of daftar.filter(f=>sisa[f.id]===0&&umur(f)>25)){

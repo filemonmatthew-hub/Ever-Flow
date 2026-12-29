@@ -100,7 +100,7 @@ Ganti kata sandi akun dan perusahaan, lalu keluarkan sesi:
 - Di faktur dan pesanan, tekan **Tambah barang** atau klik barisnya untuk membuka **Rincian barang**. Tombol jam di samping harga menampilkan riwayat harga dan diskon.
 - Diskon boleh bertingkat, misalnya `10+5+5`.
 - Klik faktur untuk melihat **Rincian barang** dan **Informasi faktur** (pembayaran dan retur).
-- Retur penjualan dan retur pembelian ada di menu terpisah. Pilih **Retur dari**: Faktur atau Tanpa faktur, lalu isi rincian barang. Kondisi tiap barang (baik atau rusak) dipilih dari daftar.
+- Retur penjualan dan retur pembelian ada di menu terpisah. Pilih **Retur dari**: Faktur atau Tanpa faktur, pilih **Retur barang baik** atau **Retur barang rusak** (berlaku untuk semua barang di retur itu), lalu isi rincian barang.
 
 ## Hapus perusahaan
 
