@@ -229,7 +229,7 @@ const view={
 'Stok'(X){const s=db.barang.map(b=>{const v=X.stok[b.id];return[esc(b.nama),v.qty+' '+b.satuan,v.lapis.map(l=>`${l.qty} @ ${rp(l.harga)} (${tglTeks(l.tgl)})`).join('<br>')||'-',rp(v.nilai),rp(hargaTerakhir(db,'jual',b.id,''))]});
  const pilih=form.kartu||db.barang[0]?.id;
  return card('Stok gudang',tabel(['Barang','>Stok','Lapisan FIFO (keluar dari atas)','>Nilai','>Harga umum'],s))
- +card('Kartu stok',`${sel('kartu',db.barang.map(b=>[b.id,b.nama]),pilih,'data-f="kartu"')}${tabel(['Tanggal','No','>Masuk / keluar','>Sisa'],X.kartu.filter(k=>k.id===pilih).map(k=>[k.tgl,k.no,(k.q>0?'+':'')+k.q,k.sisa]))}`)},
+ +card('Mutasi stok',`${F('Barang',sel('kartu',db.barang.map(b=>[b.id,b.nama]),pilih,'data-f="kartu"'))}${mutasi(pilih,X)}`)},
 'Kas & Bank'(X){const j=form.jenis||'biaya';const rows=X.list.filter(t=>['modal','prive','biaya','transfer'].includes(t.jenis)).reverse().map(t=>[t.tgl,t.no,esc(t.ket||(t.jenis==='biaya'?namaAkun(t.biaya):t.jenis)),t.jml?rp(t.jml):'-',hapus(t.id)]);
  return `<div class="grid">${[['Kas',1101],['Bank',1102],...akunKu().filter(a=>a.tipe==='Kas & Bank').map(a=>[a.nama,a.kode])].map(([n,k])=>card('',`<span class="mut">${esc(n)}</span><span class="big">${rp(X.saldo[k]||0)}</span>`)).join('')}</div>`+card('Catat uang',`<div class="grid">${form.edit?'':pilihNomor(j)}${F('Jenis',sel('jenis',[['biaya','Biaya'],['modal','Setor modal'],['prive','Ambil pribadi'],['transfer','Pindah kas ↔ bank']],j,'data-f="jenis"'))}${F('Tanggal',inp('tgl','date',hari))}${j==='biaya'?F('Kategori',sel('biaya',[...Object.keys(AKUN).filter(k=>k>6000).map(k=>[k,AKUN[k][0]]),...akunKu().filter(a=>a.tipe==='Beban'||a.tipe==='Beban Lain').map(a=>[a.id,a.nama])])):''}${akun('akun',j==='transfer'?'Dari':'Lewat')}${j==='transfer'?F('Ke',sel('ke',daftarKas(),'bank')):''}${F('Jumlah',inp('jml','number','','min="1"'))}${F('Keterangan',inp('ket','text'))}</div><div><button class="p" data-act="uang">Simpan</button></div>`)+card('Riwayat',tabel(['Tanggal','No','Keterangan','>Jumlah',''],rows))},
 'Piutang':X=>tagihan(X,true),'Utang':X=>tagihan(X,false),
@@ -286,7 +286,7 @@ function render(){if(!db)return;if(page!=='Keamanan')kodeLihat='';const keep={},
  const bawah=['Ringkasan','Penjualan','Pembelian','Piutang','Menu'];$('#bar').innerHTML=bawah.map(p=>`<button data-page="${p}" class="${p===page||(p==='Menu'&&!bawah.includes(page))?'on':''}">${ikon(p)}${p==='Ringkasan'?'Beranda':p==='Penjualan'?'Jual':p==='Pembelian'?'Beli':p}</button>`).join('');
  $('#main').innerHTML=`<header><span class="ik">${ikon(ICON[page]?page:'Menu')}</span><div class="jd"><h1>${nm[page]||page}</h1><p class="mut">${new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><div class="row">${TIPS[page]?`<button data-act="bantu" aria-pressed="${bantu}">Cara pakai</button>`:''}${['Menu','Panduan','Impor Data','Keamanan','Penomoran'].includes(page)?'':`<button class="cetak" data-act="bukaCetak">${ikon('Cetak')}Cetak / Ekspor</button>`}<button data-k="kunci">${ikon('Keamanan')}Kunci</button></div></header>${gagalSimpan?'<div class="msg bad" role="alert">Penyimpanan browser penuh atau diblokir. Data hilang kalau halaman ditutup.</div>':''}${pesan?`<div class="msg ${pesan.startsWith('Tersimpan')?'':'bad'}" role="status">${esc(pesan)}</div>`:''}`+(form.edit?`<div class="msg ubah"><span>Sedang mengubah <b>${esc((db.trx.find(t=>t.id===form.edit)||{}).no||'')}</b></span><button data-act="batalEdit">Batal ubah</button></div>`:'')+(P?panelCetak():'')+tips(page)+(page==='Keamanan'?viewKeamanan():view[page](hitung(db)));
  if(P)isiPratinjau();
- pasangCari();
+ pasangCari();pasangUrut();pasangTaut();
  if(!pesan.startsWith('Tersimpan'))for(const id in keep){const e=$('#'+id);if(e)e.value=keep[id]}
  pasangPilih();isiNomor();}
 document.addEventListener('change',e=>{if(!db)return;const t=e.target,{f,k,i,g}=t.dataset,v=t.type==='checkbox'?t.checked:t.value;
@@ -402,7 +402,7 @@ const act={
  hapus(id){if(yakin!==id){yakin=id;return render()}yakin='';ubah(()=>{if(db.trx.some(t=>t.ref===id))throw Error('Faktur ini sudah punya pembayaran atau retur. Hapus itu dulu.');db.trx=db.trx.filter(t=>t.id!==id)},'Tersimpan.')}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!db||b.dataset.k)return;
- if(b.dataset.page){segar=true;page=b.dataset.page;P=null;scrollTo(0,0);hasil='';form={items:[{}]};rinci='';cetak='';pesan='';yakin='';render();if(page==='Log Aktivitas')muatLog();return}
+ if(b.dataset.page){segar=true;jejak=[];page=b.dataset.page;P=null;scrollTo(0,0);hasil='';form={items:[{}]};rinci='';cetak='';pesan='';yakin='';render();if(page==='Log Aktivitas')muatLog();return}
  if(b.dataset.act){pesan='';if(!/^hapus[PNA]/.test(b.dataset.act)&&b.dataset.act!=='hapus'&&b.dataset.act!==yakin)yakin='';act[b.dataset.act](b.dataset.v)}});
 /* ---- akun perkiraan ---- */
 const AWAL_AKUN=()=>({tipe:'Kas & Bank',sub:false,induk:'',kode:'',nama:'',catatan:'',bank:'',rek:'',an:'',saldo:'',tgl:hari});

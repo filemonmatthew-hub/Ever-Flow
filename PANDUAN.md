@@ -88,6 +88,12 @@ Ganti kata sandi akun dan perusahaan, lalu keluarkan sesi:
 
     delete from private.sesi where email = 'email@gmail.com';
 
+## Daftar dan detail
+
+- Klik judul kolom untuk mengurutkan (klik lagi untuk urutan sebaliknya). Di HP, pakai pilihan **Urutkan**.
+- Klik baris, nama, atau nomor untuk melihat detailnya. Dari detail bisa diubah, dan bisa pindah ke data yang terkait.
+- **Stok** menampilkan mutasi tiap barang: tanggal, sumber, masuk, keluar, dan saldo untuk rentang tanggal yang dipilih.
+
 ## Hapus perusahaan
 
 Pemilik bisa menghapus perusahaan di **Keamanan** → **Hapus perusahaan ini**: ketik nama perusahaan dan kata sandinya, lalu tekan tombol dua kali. Semua datanya terhapus permanen, jadi ekspor dulu kalau masih perlu.

@@ -12,12 +12,12 @@ function hitung(db,sampai){
  const brg=id=>db.barang.find(b=>b.id===id)||{};
  const list=db.trx.filter(t=>!sampai||t.tgl<=sampai).slice().sort((a,b)=>a.tgl.localeCompare(b.tgl)||a.seq-b.seq);
  function J(t,ket,rows){rows=rows.filter(r=>r[1]||r[2]);if(!rows.length)return;rows.forEach(r=>saldo[r[0]]=(saldo[r[0]]||0)+r[1]-r[2]);jurnal.push({tgl:t.tgl,no:t.no,ket,rows});}
- function catatKartu(t,id,q){kartu.push({id,tgl:t.tgl,no:t.no,q,sisa:stok[id].qty});}
- function masuk(t,id,q,harga){const s=stok[id];s.lapis.push({tgl:t.tgl,no:t.no,qty:q,harga});s.qty+=q;s.nilai+=q*harga;catatKartu(t,id,q);}
+ function catatKartu(t,id,q,harga){kartu.push({id,tgl:t.tgl,no:t.no,tid:t.id,q,harga,sisa:stok[id].qty});}
+ function masuk(t,id,q,harga){const s=stok[id];s.lapis.push({tgl:t.tgl,no:t.no,qty:q,harga});s.qty+=q;s.nilai+=q*harga;catatKartu(t,id,q,harga);}
  // FIFO: stok yang masuk paling dulu keluar paling dulu.
  function keluar(t,id,q){const s=stok[id];if(q>s.qty)throw Error('Stok '+brg(id).nama+' tidak cukup pada '+t.tgl);let sisa=q,c=0;
   while(sisa>0){const l=s.lapis[0],n=Math.min(sisa,l.qty);c+=n*l.harga;l.qty-=n;sisa-=n;if(!l.qty)s.lapis.shift();}
-  s.qty-=q;s.nilai-=c;catatKartu(t,id,-q);return c;}
+  s.qty-=q;s.nilai-=c;catatKartu(t,id,-q,q?Math.round(c/q):0);return c;}
  // saldo awal akun perkiraan, lawannya Modal
  (db.akun||[]).forEach(x=>{if(!x.saldo||(sampai&&x.tgl>sampai))return;const debit=(TIPE_AKUN[x.tipe]==='A'&&x.tipe!=='Akumulasi Penyusutan')||TIPE_AKUN[x.tipe]==='X';
   J({tgl:x.tgl,no:'SALDO'},'Saldo awal '+x.nama,debit?[[x.kode,x.saldo,0],[3101,0,x.saldo]]:[[3101,x.saldo,0],[x.kode,0,x.saldo]])});
