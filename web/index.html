@@ -123,6 +123,16 @@ th.urut{cursor:pointer;user-select:none}th.urut::after{content:" ↕";opacity:.3
 .subtotal{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}.subtotal>div{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:180px;border:1px solid var(--line);border-radius:10px;padding:10px 14px}.subtotal b{font-size:18px}
 .cap{align-self:flex-start;border:2px solid currentColor;border-radius:8px;padding:3px 12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;transform:rotate(-3deg)}.cap.ok{color:#1a7f4b}.cap.bad{color:#c0362c}
 .ringkas>div,.riwayat>div{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}.riwayat>div>div{display:flex;flex-direction:column;min-width:0}.riwayat>div{cursor:pointer}.tumpuk{display:flex;flex-direction:column;gap:14px}
+.tabel-barang{display:flex;flex-direction:column;gap:8px}.tabel-barang>button{display:grid;grid-template-columns:minmax(0,2.4fr) repeat(4,minmax(0,1fr));gap:10px;align-items:center;text-align:left;padding:10px 14px}
+.tabel-barang span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.tabel-barang small{color:var(--mut);font-size:12px}.tabel-barang .r{text-align:right}
+@media(max-width:760px){.tabel-barang>button{grid-template-columns:repeat(2,minmax(0,1fr))}.tabel-barang .nm{grid-column:1/-1}}
+.lapis-layar{position:fixed;inset:0;z-index:40;background:rgba(10,14,20,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.kotak{background:var(--card);border-radius:14px;width:min(520px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.kotak .kepala,.kotak .kaki{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px}.kotak .kaki{border-top:1px solid var(--line)}
+.kotak .tab{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--line)}.kotak .tab button{border:0;border-radius:0;border-bottom:3px solid transparent;background:none}.kotak .tab button.on{border-bottom-color:var(--acc);color:var(--acc);font-weight:600}
+.kotak .badan{display:flex;flex-direction:column;gap:12px;padding:16px;overflow:auto;min-height:0}.dua{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.harga-baris{display:flex;gap:8px;align-items:flex-end}.harga-baris>label{flex:1}.harga-baris>button{display:flex;gap:4px;align-items:center}
+.riwayat-harga{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:220px;flex:none}.riwayat-harga button{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;flex:none}.riwayat-harga small{display:block;color:var(--mut);font-size:11.5px}
 .susun{display:flex;flex-wrap:wrap;gap:8px}
 .geser{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;background:var(--accsoft);padding:4px 4px 4px 10px;font-weight:600;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .geser i{font-style:normal;color:var(--mut)}.geser button{min-height:36px;padding:4px 10px}

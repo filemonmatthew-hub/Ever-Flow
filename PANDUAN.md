@@ -97,8 +97,10 @@ Ganti kata sandi akun dan perusahaan, lalu keluarkan sesi:
 ## Faktur, kode barang, dan retur
 
 - Setiap barang punya **kode**. Barang baru diberi kode otomatis kalau dikosongkan.
+- Di faktur dan pesanan, tekan **Tambah barang** atau klik barisnya untuk membuka **Rincian barang**. Tombol jam di samping harga menampilkan riwayat harga dan diskon.
+- Diskon boleh bertingkat, misalnya `10+5+5`.
 - Klik faktur untuk melihat **Rincian barang** dan **Informasi faktur** (pembayaran dan retur).
-- Retur penjualan dan retur pembelian ada di menu terpisah. Nilai barang baik dan barang rusak diisi masing-masing.
+- Retur penjualan dan retur pembelian ada di menu terpisah. Pilih **Retur dari**: Faktur atau Tanpa faktur, lalu isi rincian barang. Kondisi tiap barang (baik atau rusak) dipilih dari daftar.
 
 ## Hapus perusahaan
 

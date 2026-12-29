@@ -4,9 +4,12 @@ const KB={kas:1101,bank:1102};
 const TIPE_AKUN={'Kas & Bank':'A','Piutang Usaha':'A','Persediaan':'A','Aset Lancar Lainnya':'A','Aset Tetap':'A','Akumulasi Penyusutan':'A','Aset Lainnya':'A','Utang Usaha':'L','Liabilitas Jangka Pendek':'L','Liabilitas Jangka Panjang':'L','Modal':'E','Pendapatan':'R','Harga Pokok Penjualan':'X','Beban':'X','Pendapatan Lain':'R','Beban Lain':'X'};
 function daftarAkun(db){const d={...AKUN};(db.akun||[]).forEach(a=>d[a.kode]=[a.nama,TIPE_AKUN[a.tipe]]);return d}
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+// Diskon bertingkat ditulis "10+5+5": tiap angka memotong sisa harga sesudah diskon sebelumnya.
+const faktorDiskon=d=>String(d||'').split('+').reduce((f,x)=>{const n=parseFloat(x.replace(',','.'));return n>0&&n<100?f*(1-n/100):f},1);
+const nilaiBaris=i=>Math.round((+i.qty||0)*(+i.harga||0)*faktorDiskon(i.diskon));
 // Semua angka dihitung ulang dari daftar transaksi, urut tanggal lalu urutan input.
 function hitung(db,sampai){
- const stok={},inv={},jurnal=[],kartu=[],saldo={},kredit={},retur={};
+ const modalAkhir={},stok={},inv={},jurnal=[],kartu=[],saldo={},kredit={},retur={};
  db.barang.forEach(b=>stok[b.id]={qty:0,nilai:0,lapis:[]});
  const A=daftarAkun(db),kodeId={};(db.akun||[]).forEach(x=>kodeId[x.id]=x.kode);const kb=k=>KB[k]||kodeId[k]||1101;
  const brg=id=>db.barang.find(b=>b.id===id)||{};
@@ -17,7 +20,7 @@ function hitung(db,sampai){
  // FIFO: stok yang masuk paling dulu keluar paling dulu.
  function keluar(t,id,q){const s=stok[id];if(q>s.qty)throw Error('Stok '+brg(id).nama+' tidak cukup pada '+t.tgl);let sisa=q,c=0;
   while(sisa>0){const l=s.lapis[0],n=Math.min(sisa,l.qty);c+=n*l.harga;l.qty-=n;sisa-=n;if(!l.qty)s.lapis.shift();}
-  s.qty-=q;s.nilai-=c;catatKartu(t,id,-q,q?Math.round(c/q):0);return c;}
+  const bulat=Math.round(s.nilai)-Math.round(s.nilai-c);s.qty-=q;s.nilai-=c;catatKartu(t,id,-q,q?Math.round(c/q):0);return bulat;}
  // saldo awal akun perkiraan, lawannya Modal
  (db.akun||[]).forEach(x=>{if(!x.saldo||(sampai&&x.tgl>sampai))return;const debit=(TIPE_AKUN[x.tipe]==='A'&&x.tipe!=='Akumulasi Penyusutan')||TIPE_AKUN[x.tipe]==='X';
   J({tgl:x.tgl,no:'SALDO'},'Saldo awal '+x.nama,debit?[[x.kode,x.saldo,0],[3101,0,x.saldo]]:[[3101,x.saldo,0],[x.kode,0,x.saldo]])});
@@ -29,9 +32,9 @@ function hitung(db,sampai){
   else if(t.jenis==='prive')J(t,'Ambil pribadi',[[3102,t.jml,0],[a,0,t.jml]]);
   else if(t.jenis==='biaya'){const b=kodeId[t.biaya]||t.biaya;J(t,t.ket||(A[b]||['Biaya'])[0],[[b,t.jml,0],[a,0,t.jml]])}
   else if(t.jenis==='transfer')J(t,'Pindah dana',[[kb(t.ke),t.jml,0],[a,0,t.jml]]);
-  else if(t.jenis==='beli'){const total=sum(t.items,i=>i.qty*i.harga);t.items.forEach(i=>masuk(t,i.id,i.qty,i.harga));
+  else if(t.jenis==='beli'){const total=sum(t.items,nilaiBaris);t.items.forEach(i=>{const h=i.diskon?nilaiBaris(i)/i.qty:i.harga;modalAkhir[i.id]=h;masuk(t,i.id,i.qty,h)});
    inv[t.id]={t,total,dibayar:t.bayar,retur:0,sisa:total-t.bayar};J(t,'Pembelian',[[1104,total,0],[a,0,t.bayar],[2101,0,total-t.bayar]]);}
-  else if(t.jenis==='jual'){const total=sum(t.items,i=>i.qty*i.harga),hpp=t.items.map(i=>keluar(t,i.id,i.qty)),m=sum(hpp,x=>x);
+  else if(t.jenis==='jual'){const total=sum(t.items,nilaiBaris),hpp=t.items.map(i=>keluar(t,i.id,i.qty)),m=sum(hpp,x=>x);
    inv[t.id]={t,total,hpp,dibayar:t.bayar,retur:0,sisa:total-t.bayar};J(t,'Penjualan',[[a,t.bayar,0],[1103,total-t.bayar,0],[4101,0,total],[5101,m,0],[1104,0,m]]);}
   else if(t.jenis==='bayar'){const v=inv[t.ref];if(!v)throw Error('Faktur untuk '+t.no+' belum ada pada '+t.tgl);if(t.jml>v.sisa)throw Error('Pembayaran melebihi sisa tagihan');
    v.sisa-=t.jml;v.dibayar+=t.jml;J(t,'Pelunasan '+v.t.no,v.t.jenis==='jual'?[[a,t.jml,0],[1103,0,t.jml]]:[[2101,t.jml,0],[a,0,t.jml]]);}
@@ -41,7 +44,7 @@ function hitung(db,sampai){
   else if(t.jenis==='pakai'){const v=inv[t.ref];if(!v)throw Error('Faktur belum ada pada '+t.tgl);if(t.jml>v.sisa)throw Error('Melebihi sisa faktur');if(t.jml>(kredit[v.t.pihak]||0))throw Error('Saldo retur tidak cukup');
    v.sisa-=t.jml;v.retur+=t.jml;kredit[v.t.pihak]-=t.jml;J(t,'Potong saldo retur '+v.t.no,v.t.jenis==='jual'?[[2102,t.jml,0],[1103,0,t.jml]]:[[2101,t.jml,0],[1105,0,t.jml]]);}
   else if(t.jenis==='opname'){const s=stok[t.barang],d=t.selisih??(t.fisik-s.qty);if(!d)continue;let n;
-   if(d<0)n=keluar(t,t.barang,-d);else{const h=t.harga||hargaTerakhir(db,'beli',t.barang,'',t.tgl);masuk(t,t.barang,d,h);n=d*h;}
+   if(d<0)n=keluar(t,t.barang,-d);else{const h=t.harga||modalAkhir[t.barang]||hargaTerakhir(db,'beli',t.barang,'',t.tgl);const sebelum=Math.round(s.nilai);masuk(t,t.barang,d,h);n=Math.round(s.nilai)-sebelum;}
    J(t,'Penyesuaian stok '+brg(t.barang).nama,d>0?[[1104,n,0],[5102,0,n]]:[[5102,n,0],[1104,0,n]]);}
  }
  jurnal.sort((a,b)=>a.tgl.localeCompare(b.tgl));
@@ -129,14 +132,14 @@ function contohLengkap(hari){
  belum(jual).forEach((f,n)=>{const u=umur(f);if(u>50&&n%4!==0)bayar(f,H(u-20),sisa[f.id],pilih(['kas','ca1']));else if(u>15&&n%3===0)bayar(f,H(u-10),Math.round(sisa[f.id]/2),'ca2')});
  belum(beli).forEach((f,n)=>{const u=umur(f);if(u>60&&n%3!==0)bayar(f,H(u-30),sisa[f.id],'bank');else if(u>12)bayar(f,H(u-8),Math.round(sisa[f.id]/3),'ca1')});
  // retur: potong faktur, dan lebihnya jadi saldo yang dipakai di faktur lain
- const retur=(arah,pihak,ref,hr,jml,ket,baik=0)=>T(H(hr),'retur',{arah,pihak,ref,jml,baik,rusak:jml-baik,ket});
+ const retur=(arah,pihak,ref,hr,jml,ket,baik=0)=>T(H(hr),'retur',{arah,pihak,ref,jml,dari:'faktur',items:[{id:db.trx.find(t=>t.id===ref).items[0].id,qty:1,harga:jml,kondisi:baik?'baik':'rusak'}],ket});
  const pakaiSaldo=(daftar,arah,prefix)=>{
   const sisaCukup=(f,n)=>sisa[f.id]>=n;
   for(const lunas of daftar.filter(f=>sisa[f.id]===0&&umur(f)>25)){
    const lain=daftar.find(f=>f.pihak===lunas.pihak&&f.id!==lunas.id&&sisaCukup(f,60000)&&umur(f)<umur(lunas)&&umur(f)>3);if(!lain)continue;
    retur(arah,lunas.pihak,lunas.id,umur(lain)-1,60000,prefix+' setelah faktur lunas');sisa[lain.id]-=50000;T(H(umur(lain)-2),'pakai',{ref:lain.id,jml:50000});return}};
  pakaiSaldo(jual,'jual','Barang rusak');pakaiSaldo(beli,'beli','Barang cacat');
- [[jual,'jual','Kipas tidak berputar',75000,0],[jual,'jual','Lampu pecah, sebagian salah kirim',125000,50000],[beli,'beli','Kabel salah ukuran',285000,285000]].forEach(([daftar,arah,ket,jml,baik],n)=>{
+ [[jual,'jual','Kipas tidak berputar',75000,0],[jual,'jual','Lampu pecah saat dikirim',125000,0],[beli,'beli','Kabel salah ukuran',285000,285000]].forEach(([daftar,arah,ket,jml,baik],n)=>{
   const f=daftar.filter(f=>sisa[f.id]>jml&&umur(f)>6&&umur(f)<90)[n%2];if(f){sisa[f.id]-=jml;retur(arah,f.pihak,f.id,umur(f)-4,jml,ket,baik)}});
  // biaya, ambil pribadi, pindah dana, penyesuaian stok
  for(let hr=165;hr>0;hr-=30){T(H(hr),'biaya',{biaya:6101,jml:2500000,akun:'bank',ket:'Gaji karyawan'});T(H(hr-2),'biaya',{biaya:6103,jml:650000+R(5)*25000,akun:'ca1',ket:'Listrik dan air'});
@@ -164,6 +167,9 @@ const d=new Date(),hari=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slic
 const who=id=>([...db.pelanggan,...db.pemasok].find(x=>x.id===id)||{}).nama||'-';
 const brg=id=>db.barang.find(x=>x.id===id);
 const opt=(a,sel)=>a.map(([v,l])=>`<option value="${v}"${v==sel?' selected':''}>${esc(l)}</option>`).join('');
+// retur lama menyimpan nilai baik dan rusak terpisah
+const NAMA_KONDISI={baik:'Barang baik',rusak:'Barang rusak'};
+const kondisiTeks=t=>t.items&&t.items.length&&t.jenis==='retur'?(new Set(t.items.map(i=>i.kondisi)).size>1?'Baik dan rusak':NAMA_KONDISI[t.items[0].kondisi]||'-'):t.kondisi?(t.kondisi==='baik'?'Barang baik':'Barang rusak'):t.baik>0&&t.rusak>0?'Baik dan rusak':t.baik>0?'Barang baik':t.rusak>0?'Barang rusak':'-';
 const satuan=id=>(brg(id)||{}).satuan||'pcs';
 const F=(l,h)=>`<label>${l}${h}</label>`;
 const inp=(id,type,val='',extra='')=>`<input id="${id}" type="${type}" value="${esc(val)}" ${extra}>`;
@@ -191,7 +197,7 @@ Ringkasan:['Tekan salah satu tombol besar untuk mulai mencatat.','Angka merah be
 'Pesanan Pembelian':['Catat pesanan ke pemasok di sini. Stok belum bertambah.','Setelah "Diproses", tekan "Jadikan faktur" untuk mencatat pembeliannya.'],
 Penjualan:['Pilih toko dulu, supaya harga khusus toko itu terisi.','Pilih barang, isi jumlahnya. Harga bisa diganti kalau perlu.','Pilih cara bayar: cash, tempo, atau DP lalu dicicil.','Tekan "Simpan penjualan". Stok berkurang sendiri.'],
 Pembelian:['Pilih pemasok, barang, jumlah, dan harga beli.','Pilih cara bayar lalu tekan "Simpan pembelian". Stok bertambah sendiri.'],
-'Retur Penjualan':['Pilih toko, isi nilai rupiah barang yang dikembalikan, lalu pilih faktur yang dipotong.','Nilai barang baik dan barang rusak diisi terpisah.','Kalau belum mau dipotong, atau nilainya lebih besar dari sisa faktur, sisanya disimpan jadi saldo retur toko itu.','Stok tidak berubah.'],'Retur Pembelian':['Pilih pemasok, isi nilai rupiah barang yang dikembalikan, lalu pilih faktur yang dipotong.','Nilai barang baik dan barang rusak diisi terpisah.','Kalau belum mau dipotong, atau nilainya lebih besar dari sisa faktur, sisanya disimpan jadi saldo retur di pemasok itu.','Stok tidak berubah.'],
+'Retur Penjualan':['Pilih toko, lalu pilih retur dari Faktur atau Tanpa faktur.','Tekan Tambah barang, isi jumlahnya, dan pilih kondisi: barang baik atau barang rusak.','Dari faktur nilainya memotong faktur itu. Tanpa faktur, atau kalau melebihi sisa faktur, sisanya jadi saldo retur toko itu.','Stok tidak berubah.'],'Retur Pembelian':['Pilih pemasok, lalu pilih retur dari Faktur atau Tanpa faktur.','Tekan Tambah barang, isi jumlahnya, dan pilih kondisi: barang baik atau barang rusak.','Dari faktur nilainya memotong faktur itu. Tanpa faktur, atau kalau melebihi sisa faktur, sisanya jadi saldo retur di pemasok itu.','Stok tidak berubah.'],
 Piutang:['Pilih faktur yang dibayar toko, isi jumlahnya, lalu simpan.','Boleh dibayar sebagian. Sisanya tetap tercatat.'],Utang:['Pilih faktur pemasok yang dibayar, isi jumlahnya, lalu simpan.'],
 'Kas & Bank':['Catat bensin, gaji, listrik, dan biaya lain di sini.','Uang dari toko dicatat di menu Piutang, jangan di sini.'],
 Stok:['Di sini terlihat sisa barang di gudang.','Modal dihitung FIFO: barang yang masuk duluan dianggap keluar duluan.'],
@@ -278,7 +284,7 @@ function ringkas(a,b){const hasil=[],nama=(d,id)=>([...d.pelanggan,...d.pemasok]
   baru.forEach((v,k)=>{const l=lama.get(k);if(!l)g.Tambah.push(teks(v,b));else if(JSON.stringify(l)!==JSON.stringify(v))g.Ubah.push(teks(v,b,l))});lama.forEach((v,k)=>{if(!baru.has(k))g.Hapus.push(teks(v,a))});
   for(const n in g){const d=g[n];if(d.length>3)hasil.push(`${n} ${d.length} ${teks.banyak}`);else d.forEach(t=>hasil.push(n+' '+t))}};
  const T=(f,banyak)=>(f.banyak=banyak,f);
- beda(a.trx,b.trx,T((t,d)=>{const nilai=t.items?sum(t.items,i=>i.qty*i.harga):t.jml??t.sisa,o=nama(d,t.pihak||(d.trx.find(x=>x.id===t.ref)||{}).pihak),br=(d.barang.find(x=>x.id===t.barang)||{}).nama;
+ beda(a.trx,b.trx,T((t,d)=>{const nilai=t.items?sum(t.items,i=>nilaiBaris(i)):t.jml??t.sisa,o=nama(d,t.pihak||(d.trx.find(x=>x.id===t.ref)||{}).pihak),br=(d.barang.find(x=>x.id===t.barang)||{}).nama;
   return [(TRANSAKSI[tipeDari({...t,bt:(d.trx.find(x=>x.id===t.ref)||{}).jenis==='jual'})]||['Saldo awal'])[0]+' '+t.no,o||br,nilai!=null?rp(nilai):''].filter(Boolean).join(' · ')},'transaksi'));
  beda(a.pesanan,b.pesanan,T((o,d,l)=>`pesanan ${o.no} · ${nama(d,o.pihak)}`+(l&&l.status!==o.status?` (status ${l.status} → ${o.status})`:''),'pesanan'));
  beda(a.barang,b.barang,T(x=>'barang '+x.nama,'barang'));
@@ -307,10 +313,30 @@ const perlu=(c,m)=>{if(!c){pesan=m;render();return false}return true};
 const tglTeks=t=>t.split('-').reverse().join('/');
 const labelHarga=h=>`${tglTeks(h.tgl)} · ${rp(h.harga)}${h.toko?' · khusus toko':''}`;
 const hargaUntuk=(jual,pihak,id)=>id?hargaTerakhir(db,jual?'jual':'beli',id,jual?pihak:'',form.tgl||hari):'';
-function barisForm(jual,X){
- const isian=form.items.filter(i=>i.id),jml=isian.reduce((s,i)=>s+(+i.qty||0),0),sel2=(l,v,k='')=>`<div class="isi ${k}"><span>${l}</span><b>${v}</b></div>`;
- return `<div class="jumlah-barang">${isian.length} barang (${jml})</div><div class="daftar-barang">`+form.items.map((i,n)=>{const hs=i.id?daftarHarga(db,jual?'jual':'beli',i.id,jual?form.pihak:''):[];const pil=hs.findIndex(h=>h.harga==i.harga),b=i.id?brg(i.id):null;
-  return `<div class="item">${F('Nama barang',sel('b'+n,[['','Pilih barang'],...db.barang.map(x=>[x.id,`${x.nama}${x.kode?' · '+x.kode:''} (stok ${X.stok[x.id].qty})`])],i.id,`data-i="${n}" data-k="id"`))}${sel2('Kode',esc(b?.kode||'-'))}${F('Kuantitas',inp('q'+n,'number',i.qty||'',`min="1" inputmode="numeric" data-i="${n}" data-k="qty"`))}${sel2('Satuan',b?esc(b.satuan):'-')}${F('Harga',inp('h'+n,'number',i.harga??'',`min="0" inputmode="numeric" data-i="${n}" data-k="harga"`))}${F('Harga tanggal',sel('t'+n,[['','Ketik sendiri'],...hs.map(h=>[h.seq,labelHarga(h)])],i.seq??(pil>=0?hs[pil].seq:''),`data-i="${n}" data-k="seq"`))}${sel2('Total harga',rp((+i.qty||0)*(+i.harga||0)),'r')}<button data-act="hapusBaris" data-v="${n}" aria-label="Hapus baris">×</button></div>`}).join('')+'</div>';}
+const formJual=()=>['Penjualan','Pesanan Penjualan','Retur Penjualan'].includes(page);
+const jenisForm=jual=>jual?'jual':'beli';
+// harga dan diskon yang pernah dipakai untuk barang ini, terbaru dulu, lalu daftar harga
+function riwayatHarga(jual,pihak,id){const jenis=jenisForm(jual),lalu=db.trx.filter(t=>t.jenis===jenis&&t.items&&(!pihak||t.pihak===pihak)&&t.id!==form.edit).sort((a,b)=>b.tgl.localeCompare(a.tgl)||b.seq-a.seq)
+  .flatMap(t=>t.items.filter(i=>i.id===id).map(i=>({tgl:t.tgl,harga:i.harga,diskon:i.diskon||'',ket:t.no})));
+ return [...lalu.slice(0,8),...daftarHarga(db,jenis,id,jual?pihak:'').slice(0,6).map(h=>({tgl:h.tgl,harga:h.harga,diskon:'',ket:h.toko?'daftar harga toko':'daftar harga'}))]}
+const diskonUntuk=(jual,pihak,id)=>{const r=id&&riwayatHarga(jual,pihak,id)[0];return r&&r.diskon||''};
+const rapikanDiskon=d=>String(d||'').replace(/[%\s]/g,'');
+const diskonSah=d=>!d||(/^\d{1,2}([.,]\d+)?(\+\d{1,2}([.,]\d+)?){0,7}$/.test(d));
+function barisForm(jual,X,op={}){
+ const isian=form.items.map((i,n)=>[i,n]).filter(([i])=>i.id),jml=isian.reduce((s,[i])=>s+(+i.qty||0),0);
+ const daftar=isian.length?`<div class="tabel-barang" role="list">${isian.map(([i,n])=>{const b=brg(i.id)||{};return `<button type="button" role="listitem" data-act="bukaBaris" data-v="${n}"><span class="nm"><b>${esc(b.nama||'-')}</b><small>${esc(b.kode||'-')}${op.retur?' · '+(NAMA_KONDISI[i.kondisi]||'kondisi belum dipilih'):''}</small></span><span><small>Kuantitas</small>${+i.qty||0} ${esc(b.satuan||'')}</span><span><small>Harga</small>${rp(+i.harga||0)}</span><span><small>Diskon</small>${i.diskon?esc(i.diskon)+'%':'-'}</span><span class="r"><small>Total harga</small><b>${rp(nilaiBaris(i))}</b></span></button>`}).join('')}</div>`:'<span class="mut">Belum ada barang. Tekan "Tambah barang".</span>';
+ return `<div class="jumlah-barang">${isian.length} barang (${jml})</div>`+daftar+rincianBarang(jual,X,op);}
+function rincianBarang(jual,X,op={}){const n=form.buka,i=form.items[n];if(n==null||!i)return '';const b=i.id?brg(i.id):null,tab=form.tabBaris==='info'?'info':'rinci',rw=i.id?riwayatHarga(jual,form.pihak,i.id):[],sr=op.ref?sisaRetur(op.ref):null;
+ const tb=(k,l)=>`<button type="button" data-act="tabBaris" data-v="${k}" class="${tab===k?'on':''}" aria-pressed="${tab===k}">${l}</button>`,isi=(l,v)=>`<div class="isi"><span>${l}</span><b>${v}</b></div>`;
+ const rinci=`${isi('Kode',esc(b?.kode||'-'))}${F('Nama barang',sel('b'+n,[['','Pilih barang'],...db.barang.filter(x=>!sr||x.id in sr.q).map(x=>[x.id,`${x.nama}${x.kode?' · '+x.kode:''} (${sr?'bisa diretur '+sr.q[x.id]:'stok '+X.stok[x.id].qty})`])],i.id,`data-i="${n}" data-k="id"`))}
+  <div class="dua">${F('Kuantitas',inp('q'+n,'number',i.qty||'',`min="1" inputmode="numeric" data-i="${n}" data-k="qty"`))}${isi('Satuan',b?esc(b.satuan):'-')}</div>
+  <div class="harga-baris"><button type="button" data-act="bukaRiwayat" aria-expanded="${!!form.riwayat}" aria-label="Riwayat harga" ${i.id?'':'disabled'}>${ikon('Log Aktivitas')}▾</button>${F('Harga',inp('h'+n,'number',i.harga??'',`min="0" inputmode="numeric" data-i="${n}" data-k="harga"`))}</div>
+  ${form.riwayat&&i.id?`<div class="riwayat-harga">${rw.length?rw.map((r,x)=>`<button type="button" data-act="pilihRiwayat" data-v="${x}"><span>${tglTeks(r.tgl)}<small>${esc(r.ket||'')}</small></span><b>${rp(r.harga)}</b><span>${r.diskon?'Disc: '+esc(r.diskon)+'%':''}</span></button>`).join(''):'<span class="mut">Belum ada riwayat.</span>'}</div>`:''}
+  ${op.retur?F('Kondisi barang',sel('k'+n,[['','Pilih kondisi'],['baik','Barang baik'],['rusak','Barang rusak']],i.kondisi,`data-i="${n}" data-k="kondisi"`)):''}
+  ${F('Diskon (%)',inp('d'+n,'text',i.diskon||'',`maxlength="40" placeholder="misal 10+5+5" inputmode="decimal" data-i="${n}" data-k="diskon"`))}
+  ${isi('Total harga',rp(nilaiBaris(i)))}${isi('Gudang','Utama')}`;
+ const info=b?`${isi('Stok sekarang',X.stok[b.id].qty+' '+esc(b.satuan))}${isi('Harga jual umum',rp(hargaTerakhir(db,'jual',b.id,'')))}${isi('Harga beli terakhir',rp(hargaTerakhir(db,'beli',b.id,'')))}${isi('Stok minimum',b.min)}`:'<span class="mut">Pilih barang dulu.</span>';
+ return `<div class="lapis-layar"><div class="kotak" role="dialog" aria-modal="true" aria-label="Rincian barang"><div class="kepala"><h2>Rincian barang</h2><button type="button" data-act="tutupBaris" aria-label="Tutup">×</button></div><div class="tab">${tb('rinci','Rincian barang')}${tb('info','Info lainnya')}</div><div class="badan">${tab==='info'?info:rinci}</div><div class="kaki"><button type="button" data-act="hapusBaris" data-v="${n}">Hapus barang</button><button type="button" class="p" data-act="tutupBaris">Selesai</button></div></div></div>`;}
 const lamaTempo=(jual,id)=>+((jual?db.pelanggan:db.pemasok).find(p=>p.id===id)||{}).top||0;
 const tambahHari=(tgl,n)=>new Date(Date.parse(tgl)+n*864e5).toISOString().slice(0,10);
 const caraBayar=jual=>form.cara||(lamaTempo(jual,form.pihak)?'tempo':'lunas');
@@ -322,9 +348,9 @@ const fakturDari=o=>db.trx.find(t=>t.pesanan===o.id);
 const statusPesanan=o=>fakturDari(o)?'Selesai':o.status;
 function pesananHalaman(jual,X){
  const pihak=jual?db.pelanggan:db.pemasok,nama=jual?'Toko':'Pemasok';if(!pihak.some(p=>p.id===form.pihak))form.pihak=pihak[0]?.id;
- const total=form.items.reduce((s,i)=>s+(+i.qty||0)*(+i.harga||0),0),lama=form.pedit&&(db.pesanan||[]).find(o=>o.id===form.pedit);
+ const total=form.items.reduce((s,i)=>s+nilaiBaris(i),0),lama=form.pedit&&(db.pesanan||[]).find(o=>o.id===form.pedit);
  const rows=(db.pesanan||[]).filter(o=>o.jenis===(jual?'jual':'beli')).slice().reverse().map(o=>{const s=statusPesanan(o),f=fakturDari(o);
-  return[o.tgl,o.no,esc(who(o.pihak)),(f?f.kirim:o.kirim)||'-',o.items.map(i=>`${i.qty} ${satuan(i.id)} ${esc((brg(i.id)||{}).nama||'-')}`).join('<br>'),rp(sum(o.items,i=>i.qty*i.harga)),tag(s==='Selesai'?'ok':s==='Batal'?'bad':'warn',s)+(f?' '+f.no:''),esc(o.ket||''),
+  return[o.tgl,o.no,esc(who(o.pihak)),(f?f.kirim:o.kirim)||'-',o.items.map(i=>`${i.qty} ${satuan(i.id)} ${esc((brg(i.id)||{}).nama||'-')}`).join('<br>'),rp(sum(o.items,i=>nilaiBaris(i))),tag(s==='Selesai'?'ok':s==='Batal'?'bad':'warn',s)+(f?' '+f.no:''),esc(o.ket||''),
    f?'':`<div style="display:flex;flex-wrap:wrap;gap:6px;min-width:170px"><select style="width:auto" data-sp="${o.id}" aria-label="Ubah status ${o.no}">${opt(STATUS.map(x=>[x,x]),o.status)}</select> ${o.status==='Diproses'?`<button class="p" data-act="jadiFaktur" data-v="${o.id}">Jadikan faktur</button> `:''}<button data-act="ubahPesanan" data-v="${o.id}">Ubah</button> <button data-act="hapusPesanan" data-v="${o.id}">${yakin==='p'+o.id?'Yakin hapus?':'Hapus'}</button></div>`]});
  return card(lama?'Ubah pesanan '+lama.no:jual?'Pesanan penjualan baru':'Pesanan pembelian baru',`<div class="grid">${lama?'':pilihNomor(jual?'so':'po')}${F('Tanggal pesan',inp('tgl','date',form.tgl||hari,'data-f="tgl"'))}${F(labelKirim(jual),inp('kirim','date',form.kirim||'','data-f="kirim"'))}${F(nama,sel('pihak',pihak.map(p=>[p.id,p.nama]),form.pihak,'data-f="pihak"'))}${F('Status',sel('status',STATUS.map(x=>[x,x]),form.status||'Menunggu','data-f="status"'))}${F('Catatan',inp('ket','text',form.ket||'','data-f="ket"'))}</div>${barisForm(jual,X)}<div><button data-act="tambahBaris">Tambah barang</button></div>
  <span class="mut">Pesanan belum mengubah stok, kas, atau ${jual?'piutang':'utang'}. Setelah statusnya "Diproses", tekan "Jadikan faktur".</span>
@@ -332,13 +358,13 @@ function pesananHalaman(jual,X){
  +card('Daftar pesanan',tabel(['Tgl pesan','No','Nama',jual?'Tgl kirim':'Tgl terima','Barang','>Total','Status','Catatan',''],rows,'Belum ada pesanan.'));}
 function transaksi(jual,X){
  const pihak=jual?db.pelanggan:db.pemasok;form.pihak=form.pihak||pihak[0]?.id;
- const total=form.items.reduce((s,i)=>s+(+i.qty||0)*(+i.harga||0),0);
+ const total=form.items.reduce((s,i)=>s+nilaiBaris(i),0);
  const baris=barisForm(jual,X);
  const riwayat=Object.values(X.inv).filter(v=>v.t.jenis===(jual?'jual':'beli')).reverse().map(v=>[v.t.tgl,v.t.no,esc(who(v.t.pihak)),v.t.kirim||'-',v.t.tempo||'-',rp(v.total),rp(v.retur),v.sisa?rp(v.sisa):tag('ok','Lunas'),`<button data-act="lihatCetak" data-v="${v.t.id}">Cetak</button> ${hapus(v.t.id)}`]);
  const c=cetak&&X.inv[cetak];
  return (c?card('Pratinjau cetak LX-300 (80 kolom)',`<div class="row">${[['harga','Tampilkan harga (matikan untuk surat jalan)'],['bayar','Info pembayaran'],['alamat','Alamat'],['ttd','Tanda tangan']].map(([k,l])=>`<label class="cek"><input type="checkbox" data-of="${k}" ${OF[k]?'checked':''}>${l}</label>`).join('')}</div><pre id="hasilCetak">${esc(fakturTeks(c))}</pre><div class="row"><button class="cetak" data-act="cetakSekarang">Cetak</button><button data-act="salinCetak">Salin teks</button><button data-act="tutupCetak">Tutup</button></div><span class="mut">Tombol Cetak bekerja di file HTML yang diunduh, tidak di halaman pratinjau ini.</span>`):'')
  +card(form.edit?'Ubah faktur':jual?'Faktur penjualan baru':'Pembelian baru',`${form.pesanan?`<div class="msg">Dari pesanan ${esc(((db.pesanan||[]).find(o=>o.id===form.pesanan)||{}).no||'')}. Periksa cara bayar, lalu simpan.</div>`:''}<div class="grid">${form.edit?'':pilihNomor(jual?'jual':'beli')}${F('Tanggal faktur',inp('tgl','date',form.tgl||hari,'data-f="tgl"'))}${F(jual?'Toko':'Pemasok',sel('pihak',pihak.map(p=>[p.id,p.nama]),form.pihak,'data-f="pihak"'))}${F(labelKirim(jual),inp('kirim','date',form.kirim||'','data-f="kirim"'))}${F('Jatuh tempo',caraBayar(jual)==='lunas'?inp('tempo','date','','disabled title="Cash tidak punya jatuh tempo"'):inp('tempo','date',tempoIsi(jual),'data-f="tempo"'))}</div>${baris}<div><button data-act="tambahBaris">Tambah barang</button></div>
- <span class="mut">Harga boleh diketik sendiri. Setiap harga yang diganti otomatis masuk riwayat${jual?' toko ini':''} dan bisa dipilih lagi lewat "Harga tanggal".</span>
+ <span class="mut">Klik barisnya untuk mengubah jumlah, harga, atau diskon. Harga lama bisa dipilih lewat tombol jam di samping harga.</span>
  <div class="grid">${F('Cara bayar',sel('cara',[['lunas','Cash / lunas'],['tempo','Tempo'],['cicil','DP, sisanya dicicil']],caraBayar(jual),'data-f="cara"'))}${caraBayar(jual)==='cicil'?F('DP',inp('dp','number',form.dp||'','data-f="dp"')):''}${caraBayar(jual)!=='tempo'?akun('akun'):''}</div><div class="bayar"><div><span class="mut">Total</span><div class="big">${rp(total)}</div></div><button class="p" data-act="simpanFaktur">${form.edit?'Simpan perubahan':'Simpan '+(jual?'penjualan':'pembelian')}</button></div>`)
  +card('Riwayat',tabel(['Tanggal faktur','No','Nama',jual?'Tgl kirim':'Tgl terima','Jatuh tempo','>Total','>Potong retur','>Sisa',''],riwayat));}
 let OF={harga:true,bayar:true,ttd:true,alamat:true};
@@ -347,7 +373,7 @@ function fakturTeks(v){const jual=v.t.jenis==='jual',p=[...db.pelanggan,...db.pe
  const sj=!OF.harga;
  return [brankas.usaha.toUpperCase(),kiri((sj?'SURAT JALAN ':jual?'FAKTUR PENJUALAN ':'PEMBELIAN ')+v.t.no,56)+kanan('Tgl '+tglTeks(v.t.tgl),24),kiri((jual?'Kepada: ':'Dari: ')+(p.nama||'-'),80),...(OF.alamat&&p.alamat?[kiri(p.alamat,80)]:[]),...(v.t.kirim||v.t.tempo?[[v.t.kirim?(jual?'Tgl kirim: ':'Tgl terima: ')+tglTeks(v.t.kirim):'',v.t.tempo&&!sj?'Jatuh tempo: '+tglTeks(v.t.tempo):''].filter(Boolean).join('   ')]:[]),G,
  sj?kiri('No',4)+kiri('Barang',62)+kanan('Jumlah',14):kiri('No',4)+kiri('Barang',36)+kanan('Jml',10)+kanan('Harga',14)+kanan('Total',16),G,
- ...v.t.items.map((i,n)=>sj?kiri(n+1,4)+kiri(brg(i.id).nama,62)+kanan(i.qty+' '+satuan(i.id),14):kiri(n+1,4)+kiri(brg(i.id).nama,36)+kanan(i.qty+' '+satuan(i.id),10)+kanan(a(i.harga),14)+kanan(a(i.qty*i.harga),16)),G,
+ ...v.t.items.flatMap((i,n)=>[sj?kiri(n+1,4)+kiri(brg(i.id).nama,62)+kanan(i.qty+' '+satuan(i.id),14):kiri(n+1,4)+kiri(brg(i.id).nama,36)+kanan(i.qty+' '+satuan(i.id),10)+kanan(a(i.harga),14)+kanan(a(nilaiBaris(i)),16),...(i.diskon&&!sj?['    diskon '+i.diskon+'%']:[])]),G,
  ...(sj?[]:[kanan('TOTAL',64)+kanan(a(v.total),16),...(OF.bayar?[kanan('Dibayar',64)+kanan(a(v.dibayar),16),kanan('Potong retur',64)+kanan(a(v.retur),16),kanan('SISA',64)+kanan(a(v.sisa),16)]:[])]),
  ...(OF.ttd?['','   Penerima,'+' '.repeat(50)+'Hormat kami,','','','(..............)'+' '.repeat(48)+'(..............)']:[])].join('\n');}
 const hapus=id=>{const t=db.trx.find(x=>x.id===id)||{};return `${t.diubah?tag('warn','Diubah')+' ':''}${BISA.includes(t.jenis)?`<button data-act="edit" data-v="${id}">Ubah</button> `:''}<button data-act="hapus" data-v="${id}">${yakin===id?'Yakin hapus?':'Hapus'}</button>`};
@@ -364,13 +390,24 @@ function hero(X){const bln=[];for(let i=5;i>=0;i--){const t=new Date(d.getFullYe
  const n=bln.map(([k])=>Object.values(X.inv).filter(v=>v.t.jenis==='jual'&&!v.awal&&v.t.tgl.startsWith(k)).reduce((s,v)=>s+v.total,0)),m=Math.max(1,...n);
  const pendek=v=>v>=1e6?(v/1e6).toLocaleString('id-ID',{maximumFractionDigits:1})+' jt':v?Math.round(v/1e3)+' rb':'0';
  return card('Penjualan 6 bulan terakhir',`<div><span class="mut">Bulan ini</span><div class="big">${rp(n[5])}</div></div><div class="chart" role="img" aria-label="${bln.map((b,i)=>b[1]+' '+rp(n[i])).join(', ')}">${bln.map((b,i)=>`<div title="${rp(n[i])}"><b>${pendek(n[i])}</b><i style="height:${Math.round(n[i]/m*90)}px"></i>${b[1]}</div>`).join('')}</div>`)}
+// barang di satu faktur yang masih bisa diretur, dikurangi retur sebelumnya
+function sisaRetur(ref){const f=db.trx.find(t=>t.id===ref);if(!f||!f.items)return null;const q={};f.items.forEach(i=>q[i.id]=(q[i.id]||0)+i.qty);
+ db.trx.filter(t=>t.jenis==='retur'&&t.ref===ref&&t.id!==form.edit&&t.items).forEach(t=>t.items.forEach(i=>q[i.id]=(q[i.id]||0)-i.qty));return{f,q}}
 function halRetur(X,arah){const jual=arah==='jual',list=arah==='jual'?db.pelanggan:db.pemasok;if(!list.some(p=>p.id===form.pihak))form.pihak=list[0]?.id;
- const diubah=form.edit&&(db.trx.find(t=>t.id===form.edit)||{}).ref,buka=Object.values(X.inv).filter(v=>v.t.pihak===form.pihak&&(v.sisa>0||v.t.id===diubah)),kr=X.kredit[form.pihak]||0,opsi=buka.map(v=>[v.t.id,`${v.t.no} · sisa ${rp(v.sisa)}`]);
- const rows=X.list.filter(t=>(t.jenis==='retur'&&t.arah===arah)||(t.jenis==='pakai'&&X.inv[t.ref].t.jenis===arah)).reverse().map(t=>[t.tgl,t.no,esc(who(t.jenis==='retur'?t.pihak:X.inv[t.ref].t.pihak)),t.jenis==='pakai'?'Potong pakai saldo':'Retur',t.ref?X.inv[t.ref].t.no:'-',t.baik==null?'-':rp(t.baik),t.rusak==null?'-':rp(t.rusak),rp(t.jml),esc(t.ket||''),hapus(t.id)]);
+ const dari=form.dari==='tanpa'?'tanpa':'faktur',milik=Object.entries(X.inv).filter(([,v])=>v.t.pihak===form.pihak&&v.t.jenis===arah).map(([,v])=>v).sort((a,b)=>b.t.tgl.localeCompare(a.t.tgl));
+ if(dari==='tanpa'||!milik.some(v=>v.t.id===form.ref))form.ref='';
+ const buka=Object.values(X.inv).filter(v=>v.t.pihak===form.pihak&&v.sisa>0),kr=X.kredit[form.pihak]||0,opsi=buka.map(v=>[v.t.id,`${v.t.no} · sisa ${rp(v.sisa)}`]);
+ const lama=form.edit&&db.trx.find(t=>t.id===form.edit),tanpaBarang=!!lama&&!lama.items,totalForm=sum(form.items.filter(i=>i.id),nilaiBaris);
+ const rows=X.list.filter(t=>(t.jenis==='retur'&&t.arah===arah)||(t.jenis==='pakai'&&X.inv[t.ref].t.jenis===arah)).reverse().map(t=>[t.tgl,t.no,esc(who(t.jenis==='retur'?t.pihak:X.inv[t.ref].t.pihak)),t.jenis==='pakai'?'Potong pakai saldo':'Retur',t.ref?X.inv[t.ref].t.no:'-',kondisiTeks(t),rp(t.jml),esc(t.ket||''),hapus(t.id)]);
  const retur=X.list.filter(t=>t.jenis==='retur'&&t.arah===arah),total=k=>rp(retur.reduce((n,t)=>n+(t[k]||0),0));
- return card(jual?'Retur penjualan baru (dari toko)':'Retur pembelian baru (ke pemasok)',`<div class="grid">${form.edit?'':pilihNomor(arah==='jual'?'rj':'rb')}${F(arah==='jual'?'Toko':'Pemasok',sel('pihak',list.map(p=>[p.id,p.nama]),form.pihak,'data-f="pihak"'))}${F('Tanggal',inp('tgl','date',hari))}${F('Nilai barang baik (Rp)',inp('jbaik','number','','min="0"'))}${F('Nilai barang rusak (Rp)',inp('jrusak','number','','min="0"'))}${F('Potong faktur',sel('ref',[...opsi,['','Jangan potong dulu, simpan jadi saldo']]))}${F('Keterangan',inp('ket','text'))}</div><span class="mut">Isi salah satu atau keduanya. Totalnya yang memotong faktur. Retur tidak mengubah stok. Kalau nilainya melebihi sisa faktur, selisihnya jadi saldo.</span><div><button class="p" data-act="retur">Simpan retur</button></div>`)
+ const siap=dari==='tanpa'||!!form.ref;
+ return card(jual?'Retur penjualan (dari toko)':'Retur pembelian (ke pemasok)',`<div class="grid">${form.edit?'':pilihNomor(arah==='jual'?'rj':'rb')}${F(arah==='jual'?'Toko':'Pemasok',sel('pihak',list.map(p=>[p.id,p.nama]),form.pihak,'data-f="pihak"'))}${F('Tanggal',inp('tgl','date',hari))}${F('Retur dari',sel('dari',[['faktur','Faktur'],['tanpa','Tanpa faktur']],dari,'data-f="dari"'))}${dari==='faktur'?F('Faktur',sel('ref',[['','Pilih faktur'],...milik.map(v=>[v.t.id,`${v.t.no} · ${tglTeks(v.t.tgl)} · ${v.sisa>0?'sisa '+rp(v.sisa):'lunas'}`])],form.ref,'data-f="ref"')):''}${F('Keterangan',inp('ket','text'))}</div>
+ <h3>Rincian barang</h3>${siap?barisForm(jual,X,{retur:true,ref:form.ref})+`<div><button data-act="tambahBaris">Tambah barang</button></div>`:'<span class="mut">Pilih fakturnya dulu.</span>'}
+ ${tanpaBarang&&!totalForm?`<div class="grid">${F('Kondisi barang',sel('kondisi',[['','Pilih kondisi'],['baik','Barang baik'],['rusak','Barang rusak']],''))}${F('Nilai retur (Rp)',inp('jml','number','','min="0"'))}</div>`:''}
+ <div class="subtotal"><div><span class="mut">Total retur</span><b>${rp(totalForm)}</b></div></div>
+ <span class="mut">${dari==='faktur'?'Total retur memotong faktur yang dipilih. Kalau nilainya melebihi sisa faktur, selisihnya jadi saldo retur.':'Tanpa faktur: total retur disimpan jadi saldo retur, bisa dipakai memotong faktur berikutnya.'} Retur tidak mengubah stok.</span><div><button class="p" data-act="retur">Simpan retur</button>${form.edit?' <button data-act="batalEdit">Batal</button>':''}</div>`)
  +(!form.edit&&list.some(p=>X.kredit[p.id]>0)?card(jual?'Saldo retur toko':'Saldo retur di pemasok',`<span class="mut">Saldo retur adalah nilai retur yang belum dipakai memotong faktur. ${jual?'Ini hak toko: tagihan berikutnya bisa dipotong.':'Ini hak Anda: utang berikutnya ke pemasok bisa dipotong.'}</span>`+tabel([jual?'Toko':'Pemasok','>Saldo'],list.filter(p=>X.kredit[p.id]>0).map(p=>[esc(p.nama),rp(X.kredit[p.id])]))+(kr?(buka.length?`<div class="grid">${F('Faktur '+esc(who(form.pihak))+' yang dipotong',sel('pref',opsi))}${F('Jumlah dipakai (maksimal '+rp(kr)+')',inp('pjml','number','','min="1"'))}</div><div><button data-act="pakai">Potong faktur dengan saldo</button></div>`:`<span class="mut">${esc(who(form.pihak))} belum punya faktur terbuka. Saldonya tetap disimpan.</span>`):`<span class="mut">Untuk memakai saldo, pilih ${jual?'tokonya':'pemasoknya'} di formulir atas.</span>`)):'')
- +card('Riwayat retur',tabel(['Tanggal','No','Nama','Jenis','Faktur','>Barang baik','>Barang rusak','>Nilai','Keterangan',''],rows.length?[...rows,tot(['Total retur','','','','',total('baik'),total('rusak'),total('jml'),'',''])]:rows))}
+ +card('Riwayat retur',tabel(['Tanggal','No','Nama','Jenis','Faktur','Kondisi','>Nilai','Keterangan',''],rows.length?[...rows,tot(['Total retur','','','','','',total('jml'),'',''])]:rows))}
 const view={
 'Impor Data':()=>kartuContoh()+card('Ekspor semua data',`<span class="mut">Satu file Excel berisi barang, toko, pemasok, transaksi, stok, faktur, jurnal, dan riwayat harga. Simpan rutin sebagai cadangan.</span><div class="row"><button class="p" data-act="eksporSemua">Ekspor semua ke Excel</button></div>`)+halImpor(),
 'Menu':()=>GRUP.map(([g,a])=>(g?`<h2>${g}</h2>`:'')+`<div class="menu">${a.map(tombolMenu).join('')}</div>`).join(''),
@@ -413,7 +450,7 @@ const view={
 'Laporan'(){const X=hitung(db,sampai),lr=labaRugi(X.jurnal,dari,sampai,daftarAkun(db)),J=X.jurnal.filter(j=>j.tgl>=dari);let h='';
  const bal={};
  const J2=v=>v.t.tgl>=dari&&v.t.tgl<=sampai,inv=Object.values(X.inv).filter(v=>v.t.jenis==='jual'&&!v.awal&&J2(v)),rj=X.list.filter(t=>t.jenis==='retur'&&t.arah==='jual'&&t.tgl>=dari);
- const baris=inv.flatMap(v=>v.t.items.map((i,n)=>({v,id:i.id,qty:i.qty,harga:i.harga,nilai:i.qty*i.harga,modal:v.hpp[n]})));
+ const baris=inv.flatMap(v=>v.t.items.map((i,n)=>({v,id:i.id,qty:i.qty,harga:i.harga,nilai:nilaiBaris(i),modal:v.hpp[n]})));
  const grup=(a,f)=>a.reduce((g,x)=>((g[f(x)]=g[f(x)]||[]).push(x),g),{}),S=(a,f)=>a.reduce((s,x)=>s+f(x),0);
  const lihat=k=>`<button data-act="rinci" data-v="${k}">${rinci===k?'Tutup':'Rincian'}</button>`;
  const faktur=list=>tabel(['Tanggal','No','Toko','>Total','>Dibayar','>Potong retur','>Sisa'],list.map(v=>[v.t.tgl,v.t.no,esc(who(v.t.pihak)),rp(v.total),rp(v.dibayar),rp(v.retur),rp(v.sisa)]));
@@ -453,10 +490,10 @@ function render(){if(!db)return;if(page!=='Keamanan')kodeLihat='';const keep={},
  if(!pesan.startsWith('Tersimpan'))for(const id in keep){const e=$('#'+id);if(e)e.value=keep[id]}
  pasangPilih();isiNomor();}
 document.addEventListener('change',e=>{if(!db)return;const t=e.target,{f,k,i,g}=t.dataset,v=t.type==='checkbox'?t.checked:t.value;
- const jual=page==='Penjualan'||page==='Pesanan Penjualan';
+ const jual=formJual();
  if(t.dataset.sp){pesan='';return ubah(()=>db.pesanan.find(o=>o.id===t.dataset.sp).status=v,'Tersimpan.')}
- if(k){const it=form.items[i];it[k]=v;if(k==='id'){it.harga=hargaUntuk(jual,form.pihak,v);delete it.seq}if(k==='harga')delete it.seq;if(k==='seq'){const h=db.harga.find(h=>h.seq==v);if(h)it.harga=h.harga}}
- else if(f){form[f]=v;if(f==='tsiapa')segar=true;if((f==='pihak'||f==='tgl')&&!form.edit&&!((form.pesanan||form.pedit)&&f==='tgl'))if(form.items)form.items.forEach(it=>{if(it.id){it.harga=hargaUntuk(jual,form.pihak,it.id);delete it.seq}})}
+ if(k){const it=form.items[i];it[k]=k==='diskon'?rapikanDiskon(v):v;if(k==='id'){const a=page.startsWith('Retur')&&form.ref&&(sisaRetur(form.ref)?.f.items||[]).find(x=>x.id===v);it.harga=a?a.harga:hargaUntuk(jual,form.pihak,v);it.diskon=a?a.diskon||'':diskonUntuk(jual,form.pihak,v);delete it.seq}if(k==='harga')delete it.seq;if(k==='seq'){const h=db.harga.find(h=>h.seq==v);if(h)it.harga=h.harga}}
+ else if(f){form[f]=v;if(page.startsWith('Retur')&&['pihak','dari','ref'].includes(f)){form.items=[{}];form.buka=null;if(f!=='ref')form.ref=''}if(f==='tsiapa')segar=true;if((f==='pihak'||f==='tgl')&&!form.edit&&!((form.pesanan||form.pedit)&&f==='tgl'))if(form.items)form.items.forEach(it=>{if(it.id){it.harga=hargaUntuk(jual,form.pihak,it.id);it.diskon=diskonUntuk(jual,form.pihak,it.id);delete it.seq}})}
  else if(g){rinci='';if(g==='lap')lap=v;else if(g==='dari')dari=v;else sampai=v}else return;
  // tunda render supaya klik tombol berikutnya tidak hilang
  setTimeout(()=>{const a=document.activeElement?.id;render();if(a)$('#'+a)?.focus()},150)});
@@ -506,15 +543,16 @@ const act={
   if(!perlu(n>pakai,'Nomor sampai '+pakai+' sudah terpakai di periode itu. Isi angka yang lebih besar.'))return;
   if(ubah(()=>{a.lanjut={...a.lanjut,[k]:n}},'Tersimpan.')){form.n=JSON.parse(JSON.stringify(db.nomor.find(x=>x.id===a.id)));segar=true;render()}},
  edit(id){const t=db.trx.find(x=>x.id===id);if(!t)return;const isi={};cetak='';segar=true;
-  if(t.jenis==='jual'||t.jenis==='beli'){page=t.jenis==='jual'?'Penjualan':'Pembelian';const total=sum(t.items,i=>i.qty*i.harga),cara=t.bayar>=total?'lunas':t.bayar>0?'cicil':'tempo';
+  if(t.jenis==='jual'||t.jenis==='beli'){page=t.jenis==='jual'?'Penjualan':'Pembelian';const total=sum(t.items,i=>nilaiBaris(i)),cara=t.bayar>=total?'lunas':t.bayar>0?'cicil':'tempo';
    form={edit:id,tgl:t.tgl,kirim:t.kirim||'',pihak:t.pihak,items:t.items.map(i=>({...i})),cara,dp:cara==='cicil'?t.bayar:'',tempo:t.tempo||''};isi.akun=t.akun}
-  else if(t.jenis==='retur'){page=t.arah==='jual'?'Retur Penjualan':'Retur Pembelian';form={edit:id,arah:t.arah,pihak:t.pihak,items:[{}]};Object.assign(isi,{tgl:t.tgl,jbaik:t.baik??'',jrusak:t.rusak??'',ref:t.ref,ket:t.ket||''});if(t.baik==null)pesan='Retur lama ini belum dibagi. Nilainya '+rp(t.jml)+', isi berapa barang baik dan berapa barang rusak.'}
+  else if(t.jenis==='retur'){page=t.arah==='jual'?'Retur Penjualan':'Retur Pembelian';form={edit:id,arah:t.arah,pihak:t.pihak,dari:t.ref?'faktur':'tanpa',ref:t.ref||'',items:t.items?t.items.map(i=>({...i})):[{}]};Object.assign(isi,{tgl:t.tgl,kondisi:t.kondisi||'',jml:t.jml,ket:t.ket||''})}
   else if(t.jenis==='bayar'){page=hitung(db).inv[t.ref].t.jenis==='jual'?'Piutang':'Utang';form={edit:id,items:[{}]};Object.assign(isi,{ref:t.ref,tgl:t.tgl,jml:t.jml,akun:t.akun})}
   else if(t.jenis==='opname'){page='Penyesuaian Stok';const mode=t.fisik!=null?'fisik':t.selisih>0?'tambah':'kurang';form={edit:id,mode,obarang:t.barang,items:[{}]};Object.assign(isi,{tgl:t.tgl,ojml:t.fisik??Math.abs(t.selisih),oharga:t.harga||'',ket:t.ket||''})}
   else{page='Kas & Bank';form={edit:id,jenis:t.jenis,items:[{}]};Object.assign(isi,{tgl:t.tgl,jml:t.jml,akun:t.akun,ke:t.ke||'',ket:t.ket||'',biaya:t.biaya||''})}
   render();for(const k in isi){const e=$('#'+k);if(e&&isi[k]!=='')e.value=isi[k]}pasangPilih();scrollTo(0,0)},
  batalEdit(){form={items:[{}]};segar=true;render()},
- simpanPesanan(){const jual=page==='Pesanan Penjualan';const items=form.items.filter(i=>i.id).map(i=>({id:i.id,qty:Math.round(+i.qty||0),harga:Math.round(+i.harga||0)}));
+ simpanPesanan(){const jual=page==='Pesanan Penjualan';const items=form.items.filter(i=>i.id).map(i=>({id:i.id,qty:Math.round(+i.qty||0),harga:Math.round(+i.harga||0),...(i.diskon?{diskon:i.diskon}:{})}));
+  if(!perlu(items.every(i=>diskonSah(i.diskon)),'Tulis diskon seperti 10 atau 10+5+5.'))return;
   if(!perlu(items.length&&items.every(i=>i.qty>0&&i.harga>0),'Pilih barang, lalu isi jumlah dan harganya.'))return;if(!perlu(form.pihak,'Tambahkan dulu nama di menu Toko & Pemasok.'))return;
   const tgl=val('tgl'),isi={jenis:jual?'jual':'beli',tgl,pihak:form.pihak,items,status:val('status'),ket:val('ket'),kirim:val('kirim')},id=form.pedit;
   if(ubah(()=>{if(!tgl)throw Error('Isi tanggal');db.pesanan=db.pesanan||[];const i=db.pesanan.findIndex(o=>o.id===id);
@@ -535,10 +573,17 @@ const act={
  impor2(){imporSemua()},
  huruf(){besar=!besar;try{localStorage.setItem('huruf',besar?'1':'0')}catch(e){}render()},
  isiKode(){ubah(()=>db.barang.forEach(b=>{if(!b.kode)b.kode=kodeBaru()}),'Tersimpan.')},
- tambahBaris(){form.items.push({});render()},hapusBaris(n){form.items.splice(n,1);if(!form.items.length)form.items=[{}];render()},
- simpanFaktur(){const jual=page==='Penjualan';const items=form.items.filter(i=>i.id).map(i=>({id:i.id,qty:Math.round(+i.qty||0),harga:Math.round(+i.harga||0)}));
+ tambahBaris(){let n=form.items.findIndex(i=>!i.id);if(n<0)n=form.items.push({})-1;form.buka=n;form.tabBaris='';form.riwayat=false;render()},
+ bukaBaris(n){form.buka=+n;form.tabBaris='';form.riwayat=false;render()},
+ tutupBaris(){form.buka=null;form.riwayat=false;render()},
+ tabBaris(t){form.tabBaris=t;form.riwayat=false;render()},
+ bukaRiwayat(){form.riwayat=!form.riwayat;render()},
+ pilihRiwayat(x){const i=form.items[form.buka],jual=formJual(),r=riwayatHarga(jual,form.pihak,i.id)[+x];if(!r)return;i.harga=r.harga;i.diskon=r.diskon;delete i.seq;form.riwayat=false;render()},
+ hapusBaris(n){form.items.splice(n,1);if(!form.items.length)form.items=[{}];form.buka=null;render()},
+ simpanFaktur(){const jual=page==='Penjualan';const items=form.items.filter(i=>i.id).map(i=>({id:i.id,qty:Math.round(+i.qty||0),harga:Math.round(+i.harga||0),...(i.diskon?{diskon:i.diskon}:{})}));
+  if(!perlu(items.every(i=>diskonSah(i.diskon)),'Tulis diskon seperti 10 atau 10+5+5.'))return;
   if(!perlu(items.length&&items.every(i=>i.qty>0&&i.harga>0),'Pilih barang, lalu isi jumlah dan harganya.'))return;if(!perlu(form.pihak,'Tambahkan dulu nama di menu Toko & Pemasok.'))return;
-  const total=items.reduce((s,i)=>s+i.qty*i.harga,0),cara=caraBayar(jual),bayar=cara==='lunas'?total:cara==='cicil'?Math.round(+form.dp||0):0;
+  const total=items.reduce((s,i)=>s+nilaiBaris(i),0),cara=caraBayar(jual),bayar=cara==='lunas'?total:cara==='cicil'?Math.round(+form.dp||0):0;
   if(cara==='cicil'&&!perlu(bayar>0&&bayar<total,'DP harus lebih dari 0 dan kurang dari total.'))return;
   const tgl=val('tgl'),pihak=form.pihak,a=cara==='tempo'?'kas':val('akun'),jenis=jual?'jual':'beli';
   // setiap harga yang diganti masuk riwayat, termasuk harga lama yang dipilih lagi
@@ -550,7 +595,17 @@ const act={
      db.trx[db.trx.findIndex(t=>t.id===lama.id)]={...lama,...isi,diubah:hari}}
     else{const seq=Math.max(0,...db.trx.map(t=>t.seq))+1;db.trx.push({id:'t'+seq,seq,...buatNomor(jenis,tgl,nidDipilih(jenis)),...isi})}
     baru.forEach(i=>db.harga.push({barang:i.id,jenis,toko:jual?pihak:'',tgl,harga:Math.round(+i.harga),seq:seqHarga()}))},lama?'Tersimpan. '+lama.no+' sudah diubah.':'Tersimpan.')){form={items:[{}]};segar=true;render()}},
- retur(){const baik=num('jbaik'),rusak=num('jrusak');if(!perlu(form.pihak&&baik>=0&&rusak>=0&&baik+rusak>0,'Pilih nama, lalu isi nilai barang baik atau barang rusak.'))return;const arah=page==='Retur Pembelian'?'beli':'jual';catat({jenis:'retur',arah,pihak:form.pihak,tgl:val('tgl'),ref:val('ref'),jml:baik+rusak,baik,rusak,ket:val('ket')})},
+ retur(){const arah=page==='Retur Pembelian'?'beli':'jual',dari=form.dari==='tanpa'?'tanpa':'faktur',ref=dari==='faktur'?form.ref||'':'';
+  if(!perlu(form.pihak,'Tambahkan dulu nama di menu Toko & Pemasok.')||!perlu(dari==='tanpa'||ref,'Pilih fakturnya dulu, atau ganti ke Tanpa faktur.'))return;
+  const items=form.items.filter(i=>i.id).map(i=>({id:i.id,qty:Math.round(+i.qty||0),harga:Math.round(+i.harga||0),...(i.diskon?{diskon:i.diskon}:{}),kondisi:i.kondisi||''}));
+  const lama=form.edit&&db.trx.find(t=>t.id===form.edit),isi={jenis:'retur',arah,pihak:form.pihak,tgl:val('tgl'),dari,ref,ket:val('ket')};
+  if(!items.length&&lama&&!lama.items){const kondisi=val('kondisi'),jml=num('jml');if(!perlu(kondisi&&jml>0,'Pilih kondisi barang, lalu isi nilai returnya.'))return;Object.assign(isi,{jml,kondisi})}
+  else{if(!perlu(items.length&&items.every(i=>i.qty>0&&i.harga>0),'Tambahkan barang yang diretur, lalu isi jumlah dan harganya.'))return;
+   if(!perlu(items.every(i=>i.kondisi),'Pilih kondisi setiap barang: baik atau rusak.')||!perlu(items.every(i=>diskonSah(i.diskon)),'Tulis diskon seperti 10 atau 10+5+5.'))return;
+   const sr=ref&&sisaRetur(ref);if(sr){const q={};items.forEach(i=>q[i.id]=(q[i.id]||0)+i.qty);const lebih=Object.keys(q).find(id=>q[id]>(sr.q[id]||0));
+     if(!perlu(!lebih,lebih&&`Jumlah retur ${brg(lebih)?.nama||''} melebihi yang ada di faktur (bisa diretur ${Math.max(0,sr.q[lebih]||0)}).`))return}
+   Object.assign(isi,{items,jml:sum(items,nilaiBaris)})}
+  const pihak=form.pihak;if(catat(isi)){form={items:[{}],pihak};segar=true;render()}},
  pakai(){if(!perlu(num('pjml')>0,'Isi jumlah saldo yang dipakai.'))return;catat({jenis:'pakai',tgl:val('tgl'),ref:val('pref'),jml:num('pjml')})},
  opname(){const mode=val('mode'),n=num('ojml');if(!perlu(val('ojml')!==''&&(mode==='fisik'?n>=0:n>0),'Isi jumlahnya.'))return;
   catat({jenis:'opname',tgl:val('tgl'),barang:val('obarang'),ket:val('ket'),harga:mode==='kurang'?0:num('oharga'),...(mode==='fisik'?{fisik:n}:{selisih:mode==='tambah'?n:-n})})},
@@ -691,8 +746,8 @@ function semuaData(){const X=hitung(db),nm=(a,id)=>(a.find(x=>x.id===id)||{}).na
  const orang=a=>[['Nama','Alamat','Telepon'],...a.map(x=>[x.nama,x.alamat||'',x.telp||''])];
  return [['Barang',[['Nama','Kode','Satuan','Stok','Nilai stok','Stok minimum'],...db.barang.map(b=>[b.nama,b.kode||'',b.satuan,X.stok[b.id].qty,X.stok[b.id].nilai,b.min])]],
  ['Toko',orang(db.pelanggan)],['Pemasok',orang(db.pemasok)],
- ['Transaksi',[['Tanggal','Jenis','No','Toko/Pemasok','Barang','Jumlah','Harga','Total','Nilai (retur/bayar/biaya)','Keterangan','Retur barang baik','Retur barang rusak'],
-  ...X.list.flatMap(t=>(t.items&&t.items.length?t.items:[null]).map(i=>[t.tgl,t.jenis,t.no||'',siapa(t),i?nm(db.barang,i.id):t.barang?nm(db.barang,t.barang):'',i?i.qty:t.qty??t.selisih??'',i?i.harga??'':t.harga??'',i&&i.harga!=null?i.qty*i.harga:'',i?'':t.jml??'',t.ket||'',t.baik??'',t.rusak??'']))]],
+ ['Transaksi',[['Tanggal','Jenis','No','Toko/Pemasok','Barang','Jumlah','Harga','Total','Nilai (retur/bayar/biaya)','Keterangan','Kondisi barang retur'],
+  ...X.list.flatMap(t=>(t.items&&t.items.length?t.items:[null]).map(i=>[t.tgl,t.jenis,t.no||'',siapa(t),i?nm(db.barang,i.id):t.barang?nm(db.barang,t.barang):'',i?i.qty:t.qty??t.selisih??'',i?i.harga??'':t.harga??'',i&&i.harga!=null?nilaiBaris(i):'',!i||(t.jenis==='retur'&&i===t.items[0])?t.jml??'':'',t.ket||'',t.jenis==='retur'?(i?NAMA_KONDISI[i.kondisi]||'':t.kondisi?NAMA_KONDISI[t.kondisi]:''):'']))]],
  ['Faktur',[['Tanggal','No','Jenis','Toko/Pemasok','Total','Dibayar','Potong retur','Sisa','Jatuh tempo','Tgl kirim/terima'],...Object.values(X.inv).map(v=>[v.t.tgl,v.t.no,v.t.jenis==='beli'||v.t.arah==='beli'?'Pembelian':'Penjualan',siapa(v.t),v.total,v.dibayar,v.retur,v.sisa,v.t.tempo||'',v.t.kirim||''])]],
  ['Jurnal',[['Tanggal','No','Akun','Nama akun','Debit','Kredit'],...X.jurnal.flatMap(j=>j.rows.map(r=>[j.tgl,j.no||'',r[0],daftarAkun(db)[r[0]][0],r[1],r[2]]))]],
  ['Akun Perkiraan',[['Kode','Nama','Tipe akun','Nama bank','No rekening','Atas nama','Saldo awal','Per tanggal','Catatan'],...akunKu().map(a=>[a.kode,a.nama,a.tipe,a.bank||'',a.rek||'',a.an||'',a.saldo||'',a.saldo?a.tgl:'',a.catatan||''])]],
@@ -783,15 +838,15 @@ function mutasi(id,X){const b=brg(id);if(!b)return '<span class="mut">Belum ada 
 const info=a=>`<div class="info">${a.filter(x=>x&&x[1]!==''&&x[1]!=null).map(([l,v])=>`<div><span class="mut">${l}</span><b>${v}</b></div>`).join('')}</div>`;
 const taut=(t,id,teks)=>`<a href="#" class="taut" data-buka="${t}:${id}">${esc(teks)}</a>`;
 const tautPihak=id=>db.pelanggan.some(p=>p.id===id)?taut('toko',id,who(id)):taut('pemasok',id,who(id));
-const nilaiTrx=t=>t.items?sum(t.items,i=>i.qty*i.harga):t.jml??t.sisa??(t.qty!=null?t.qty*t.harga:0);
+const nilaiTrx=t=>t.items?sum(t.items,i=>nilaiBaris(i)):t.jml??t.sisa??(t.qty!=null?nilaiBaris(t):0);
 const jenisTeks=t=>t.jenis==='retur'?(t.arah==='jual'?'Retur Penjualan':'Retur Pembelian'):t.jenis==='bayar'?'Pembayaran':t.jenis==='awalfaktur'?(t.arah==='jual'?'Piutang saldo awal':'Utang saldo awal'):t.jenis==='pakai'?'Potong saldo retur':(TRANSAKSI[t.jenis]||[NAMA_JENIS[t.jenis]||t.jenis])[0];
 // baris daftar yang menunjuk ke transaksinya, walau nomornya kembar
 const daftarTrx=(list,X)=>tabel(['Tanggal','No','Jenis','Nama','>Nilai','>Sisa'],[...list].sort((a,b)=>b.tgl.localeCompare(a.tgl)||b.seq-a.seq).map(t=>{const v=X.inv[t.id],p=t.pihak||v?.t.pihak;return[t.tgl,taut('trx',t.id,t.no),jenisTeks(t),p?esc(who(p)):esc(t.ket||''),rp(nilaiTrx(t)),v?rp(v.sisa):'']}),'Belum ada transaksi.');
-const tabelItem=items=>`<div class="jumlah-barang">${items.length} barang (${sum(items,i=>i.qty)})</div>`+tabel(['Nama barang','Kode','>Kuantitas','Satuan','>Harga','>Total harga'],items.map(i=>{const b=brg(i.id);return[taut('barang',i.id,b?.nama||'-'),esc(b?.kode||'-'),i.qty,esc(b?.satuan||''),rp(i.harga),rp(i.qty*i.harga)]}))
- +`<div class="subtotal"><div><span class="mut">Sub total</span><b>${rp(sum(items,i=>i.qty*i.harga))}</b></div><div><span class="mut">Total</span><b>${rp(sum(items,i=>i.qty*i.harga))}</b></div></div>`;
+const tabelItem=items=>`<div class="jumlah-barang">${items.length} barang (${sum(items,i=>i.qty)})</div>`+tabel(['Nama barang','Kode','>Kuantitas','Satuan','>Harga','>Diskon','>Total harga'],items.map(i=>{const b=brg(i.id);return[taut('barang',i.id,b?.nama||'-')+(i.kondisi?' <small class="mut">· '+NAMA_KONDISI[i.kondisi]+'</small>':''),esc(b?.kode||'-'),i.qty,esc(b?.satuan||''),rp(i.harga),i.diskon?esc(i.diskon)+'%':'-',rp(nilaiBaris(i))]}))
+ +`<div class="subtotal"><div><span class="mut">Sub total</span><b>${rp(sum(items,i=>nilaiBaris(i)))}</b></div><div><span class="mut">Total</span><b>${rp(sum(items,i=>nilaiBaris(i)))}</b></div></div>`;
 const tombolTab=(tab,k,l)=>`<button data-act="tabDetail" data-v="${k}" class="${tab===k?'p':''}" aria-pressed="${tab===k}">${l}</button>`;
 function detailFaktur(t,v,X){const jual=t.jenis==='jual',tab=form.tab==='info'?'info':'barang',o=t.pesanan&&(db.pesanan||[]).find(o=>o.id===t.pesanan),terkait=db.trx.filter(x=>x.ref===t.id).sort((a,b)=>a.tgl.localeCompare(b.tgl)||a.seq-b.seq);
- const lunas=v.sisa<=0,muka=t.bayar||0,baris=(l,n)=>`<div><span>${l}</span><b>${rp(n)}</b></div>`,riwayat=(list,nilai,kosong)=>list.length?`<div class="riwayat">${list.map(x=>`<div data-buka="trx:${x.id}" class="bisa"><div>${taut('trx',x.id,x.no)}<span class="mut">${tglTeks(x.tgl)}${x.jenis==='pakai'?' · pakai saldo':x.rusak!=null?' · baik '+rp(x.baik)+', rusak '+rp(x.rusak):''}</span></div><b>${rp(nilai(x))}</b></div>`).join('')}</div>`:`<span class="mut">${kosong}</span>`;
+ const lunas=v.sisa<=0,muka=t.bayar||0,baris=(l,n)=>`<div><span>${l}</span><b>${rp(n)}</b></div>`,riwayat=(list,nilai,kosong)=>list.length?`<div class="riwayat">${list.map(x=>`<div data-buka="trx:${x.id}" class="bisa"><div>${taut('trx',x.id,x.no)}<span class="mut">${tglTeks(x.tgl)}${x.jenis==='pakai'?' · pakai saldo':x.jenis==='retur'&&kondisiTeks(x)!=='-'?' · '+kondisiTeks(x).toLowerCase():''}</span></div><b>${rp(nilai(x))}</b></div>`).join('')}</div>`:`<span class="mut">${kosong}</span>`;
  const kepala=card('Faktur',`<span class="cap ${lunas?'ok':'bad'}">${lunas?'Lunas':'Belum lunas'}</span>`+info([[jual?'Pelanggan':'Pemasok',tautPihak(t.pihak)],['No faktur',esc(t.no)],['Tanggal',tglTeks(t.tgl)],[jual?'Tanggal kirim':'Tanggal terima',t.kirim?tglTeks(t.kirim):''],['Jatuh tempo',t.tempo?tglTeks(t.tempo)+(!lunas&&t.tempo<hari?' '+tag('bad','Lewat'):''):''],['Dari pesanan',o?taut('pesanan',o.id,o.no):''],['Keterangan',esc(t.ket||'')]])
   +`<div class="row"><button class="p" data-act="edit" data-v="${t.id}">Ubah</button><button data-act="lihatCetakDetail" data-v="${t.id}">Cetak faktur</button><button data-act="hapus" data-v="${t.id}">${yakin===t.id?'Yakin hapus?':'Hapus'}</button></div><div class="row">${tombolTab(tab,'barang','Rincian barang')}${tombolTab(tab,'info','Informasi faktur')}</div>`);
  if(tab==='barang')return kepala+card('Barang',tabelItem(t.items));
@@ -801,7 +856,7 @@ const DETAIL={
  trx(id,X){const t=db.trx.find(x=>x.id===id);if(!t)return null;const v=X.inv[id];if(v&&t.items)return{judul:jenisTeks(t)+' '+(t.no||''),isi:detailFaktur(t,v,X)};const asal=t.ref&&db.trx.find(x=>x.id===t.ref),pihak=t.pihak||asal?.pihak,o=t.pesanan&&(db.pesanan||[]).find(o=>o.id===t.pesanan),terkait=db.trx.filter(x=>x.ref===id);
   const status=v?(v.sisa<=0?tag('ok','Lunas'):t.tempo&&t.tempo<hari?tag('bad','Lewat jatuh tempo'):tag('warn','Belum lunas')):'';
   return{judul:jenisTeks(t)+' '+(t.no||''),isi:card('Informasi',info([['Nomor',esc(t.no||'-')],['Tanggal',tglTeks(t.tgl)],['Nama',pihak?tautPihak(pihak):''],['Status',status],['Tanggal kirim / terima',t.kirim?tglTeks(t.kirim):''],['Jatuh tempo',t.tempo?tglTeks(t.tempo):''],
-     ['Total',rp(v?v.total:nilaiTrx(t))],['Barang baik',t.baik!=null?rp(t.baik):''],['Barang rusak',t.rusak!=null?rp(t.rusak):''],['Sudah dibayar',v?rp(v.dibayar):''],['Potong retur',v&&v.retur?rp(v.retur):''],['Sisa',v?rp(v.sisa):''],['Lewat',t.jenis==='retur'||t.jenis==='pakai'||!t.akun?'':esc(t.akun==='kas'?'Kas':t.akun==='bank'?'Bank':namaAkun(t.akun))],['Ke',t.ke?esc(t.ke==='kas'?'Kas':t.ke==='bank'?'Bank':namaAkun(t.ke)):''],
+     ['Total',rp(v?v.total:nilaiTrx(t))],['Kondisi barang',t.jenis==='retur'?kondisiTeks(t):''],['Sudah dibayar',v?rp(v.dibayar):''],['Potong retur',v&&v.retur?rp(v.retur):''],['Sisa',v?rp(v.sisa):''],['Lewat',t.jenis==='retur'||t.jenis==='pakai'||!t.akun?'':esc(t.akun==='kas'?'Kas':t.akun==='bank'?'Bank':namaAkun(t.akun))],['Ke',t.ke?esc(t.ke==='kas'?'Kas':t.ke==='bank'?'Bank':namaAkun(t.ke)):''],
      ['Kategori',t.biaya?esc(namaAkun(t.biaya)):''],['Barang',t.barang?taut('barang',t.barang,brg(t.barang)?.nama||'-'):''],['Faktur',asal?taut('trx',asal.id,asal.no):''],['Dari pesanan',o?taut('pesanan',o.id,o.no):''],['Keterangan',esc(t.ket||'')]])
      +`<div class="row">${BISA.includes(t.jenis)?`<button class="p" data-act="edit" data-v="${id}">Ubah</button>`:''}<button data-act="hapus" data-v="${id}">${yakin===id?'Yakin hapus?':'Hapus'}</button></div>${BISA.includes(t.jenis)?'':'<span class="mut">Data ini tidak bisa diubah. Kalau salah, hapus lalu masukkan lagi.</span>'}`)
     +(t.items?card('Barang',tabelItem(t.items)):'')+(v?card('Pembayaran dan retur faktur ini',daftarTrx(terkait,X)):'')
@@ -810,7 +865,7 @@ const DETAIL={
   return{judul:(jual?'Pesanan Penjualan ':'Pesanan Pembelian ')+o.no,isi:card('Informasi',info([['Nomor',esc(o.no)],['Tanggal pesan',tglTeks(o.tgl)],['Nama',tautPihak(o.pihak)],['Status',tag(f?'ok':o.status==='Batal'?'bad':'warn',statusPesanan(o))],['Tanggal kirim / terima',o.kirim?tglTeks(o.kirim):''],['Faktur',f?taut('trx',f.id,f.no):''],['Catatan',esc(o.ket||'')]])
      +`<div class="row">${f?'':`<button class="p" data-act="ubahDariDetail" data-v="${id}">Ubah</button>${o.status==='Diproses'?`<button data-act="jadiFaktur" data-v="${id}">Jadikan faktur</button>`:''}<button data-act="hapusPesanan" data-v="${id}">${yakin==='p'+id?'Yakin hapus?':'Hapus'}</button>`}</div>`)+card('Barang',tabelItem(o.items))}},
  barang(id,X){const b=brg(id);if(!b)return null;const s=X.stok[id],tab=form.tab||'mutasi',tb=(k,l)=>tombolTab(tab,k,l);
-  const faktur=Object.values(X.inv).filter(v=>!v.awal),baris=jenis=>faktur.filter(v=>v.t.jenis===jenis).flatMap(v=>v.t.items.filter(i=>i.id===id).map(i=>[v.t.tgl,taut('trx',v.t.id,v.t.no),tautPihak(v.t.pihak),i.qty,rp(i.harga),rp(i.qty*i.harga)])).sort((a,b)=>b[0].localeCompare(a[0]));
+  const faktur=Object.values(X.inv).filter(v=>!v.awal),baris=jenis=>faktur.filter(v=>v.t.jenis===jenis).flatMap(v=>v.t.items.filter(i=>i.id===id).map(i=>[v.t.tgl,taut('trx',v.t.id,v.t.no),tautPihak(v.t.pihak),i.qty,rp(i.harga),rp(nilaiBaris(i))])).sort((a,b)=>b[0].localeCompare(a[0]));
   const kepala=n=>['Tanggal','No',n,'>Jumlah','>Harga','>Total'],isi={
    umum:()=>card('Ubah data barang',`<div class="grid">${F('Nama barang',inp('en','text',b.nama,'maxlength="80"'))}${F('Kode barang',inp('ek','text',b.kode||'','maxlength="20"'))}${F('Satuan',sel('es',[...new Set(['pcs','roll','dus','set','pak','meter',b.satuan])].map(x=>[x,x]),b.satuan))}${F('Stok minimum',inp('em','number',b.min,'min="0"'))}</div><div><button class="p" data-act="simpanBarang" data-v="${id}">Simpan perubahan</button></div>`),
    mutasi:()=>card('Mutasi stok',mutasi(id,X)),
@@ -825,7 +880,7 @@ const DETAIL={
      +(a.bawaan?'<span class="mut">Akun bawaan, tidak bisa diubah.</span>':`<div class="row"><button class="p" data-act="ubahAkunDariDetail" data-v="${ref}">Ubah</button></div>`))+card('Buku besar',tabel(['Tanggal','No','Keterangan','>Debit','>Kredit','>Saldo'],rows,'Belum ada mutasi.'))}}
 };
 function detailPihak(kunci,id,X){const p=db[kunci].find(x=>x.id===id);if(!p)return null;const toko=kunci==='pelanggan',faktur=Object.values(X.inv).filter(v=>v.t.pihak===id),ids=new Set(faktur.map(v=>v.t.id));
- const trx=db.trx.filter(t=>t.pihak===id||ids.has(t.ref)),per={};faktur.filter(v=>!v.awal).forEach(v=>v.t.items.forEach(i=>{const x=per[i.id]=per[i.id]||[0,0];x[0]+=i.qty;x[1]+=i.qty*i.harga}));
+ const trx=db.trx.filter(t=>t.pihak===id||ids.has(t.ref)),per={};faktur.filter(v=>!v.awal).forEach(v=>v.t.items.forEach(i=>{const x=per[i.id]=per[i.id]||[0,0];x[0]+=i.qty;x[1]+=nilaiBaris(i)}));
  const khusus=toko?db.harga.filter(h=>h.toko===id).sort(urutHarga):[],pesanan=(db.pesanan||[]).filter(o=>o.pihak===id);
  return{judul:p.nama,isi:card('Ringkasan',info([[toko?'Total penjualan':'Total pembelian',rp(sum(faktur.filter(v=>!v.awal),v=>v.total))],[toko?'Sisa piutang':'Sisa utang',rp(sum(faktur,v=>v.sisa))],['Saldo retur',rp(X.kredit[id]||0)],['Jumlah faktur',faktur.length]]))
   +card('Ubah data '+(toko?'toko':'pemasok'),`<div class="grid">${F('Nama',inp('en','text',p.nama,'maxlength="80"'))}${F('Alamat',inp('ea','text',p.alamat||''))}${F('Telepon',inp('et','text',p.telp||''))}${F('Jatuh tempo (hari)',inp('ep','number',p.top||0,'min="0" max="365"'))}</div><div><button class="p" data-act="simpanPihak" data-v="${kunci}">Simpan perubahan</button></div>`)
