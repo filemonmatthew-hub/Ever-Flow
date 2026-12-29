@@ -87,3 +87,16 @@ Pastikan dulu yang meminta memang pemilik akunnya. Lalu di SQL Editor:
 Ganti kata sandi akun dan perusahaan, lalu keluarkan sesi:
 
     delete from private.sesi where email = 'email@gmail.com';
+
+## Penomoran transaksi
+
+Menu **Penomoran** mengatur bentuk nomor tiap jenis transaksi: nama, tipe transaksi, kapan diulang (harian, bulanan, tahunan, atau tidak), jumlah digit, dan komponennya. Contoh: `SI.2026.12.00123`.
+
+- Tanpa pengaturan, nomor tetap standar (PJ-001, PB-001, dan seterusnya).
+- Kalau satu jenis punya lebih dari satu penomoran, pilih di kotak **Nomor** pada formulirnya.
+- Untuk melanjutkan nomor dari Accurate: tekan **Ubah** pada penomorannya, lalu isi **Nomor berikutnya** di "Counter per periode".
+- Nomor transaksi yang sudah tersimpan tidak berubah.
+
+## Log aktivitas
+
+Menu **Log Aktivitas** menampilkan siapa melakukan apa dan kapan: simpan, ubah, hapus, impor, masuk ke perusahaan, salah kata sandi, tambah atau keluarkan orang. Catatan disimpan terpisah di server selama 2 tahun dan tidak bisa diubah atau dihapus dari aplikasi. Perubahan sebelum fitur ini dipasang tidak tercatat.

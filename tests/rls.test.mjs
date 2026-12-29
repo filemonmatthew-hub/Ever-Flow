@@ -31,3 +31,10 @@ await db.exec('reset role;delete from private.percobaan');await sebagai('authent
 for(let v=1;v<=105;v++)await db.query(...simpan(v));
 await coba('baca cadangan','select * from private.cadangan');await coba('hapus cadangan','delete from private.cadangan');await coba('tambah pembuat',`insert into private.pembuat values ('asing@gmail.com')`);
 await db.exec('reset role');await coba('cadangan tetap ada setelah 105x simpan','select versi,isi from private.cadangan');await coba('riwayat tersisa','select count(*),min(versi) from public.riwayat');
+// log aktivitas
+await sebagai('authenticated',A,'log1');await coba('masuk untuk log',...M('sandi-baru-9'));
+await coba('simpan dengan aksi','select simpan_data($1,$2,$3,$4)',[uid,106,'{"trx":[]}','Tambah Faktur Penjualan X']);
+await coba('baca log terbaru','select email,aksi from log order by id desc limit 3');
+await coba('hapus log','delete from log');await coba('ubah log',"update log set aksi='x'");await coba('sisip log',`insert into log(usaha_id,email,aksi) values($1,'x','x')`,[uid]);await coba('panggil catat','select private.catat($1,$2)',[uid,'palsu']);
+await sebagai('authenticated',X);await coba('asing baca log','select count(*) from log');await sebagai('anon',X);await coba('anon baca log','select count(*) from log');
+await db.exec('reset role');await coba('jenis catatan',"select distinct left(aksi,40) a from log order by a");

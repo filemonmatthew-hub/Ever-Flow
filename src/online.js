@@ -57,6 +57,9 @@ async function jalan(k,b){if(sibuk)return;sibuk=true;try{await langkah[k](b)}cat
 
 async function muatIsi(){const r=await perluData(sb.from('data').select('isi,versi').eq('usaha_id',usahaId).single());
  versi=r.versi;return r.isi&&r.isi.trx?bersihkan(r.isi):{arsip:[],barang:[],harga:[],pelanggan:[],pemasok:[],trx:[]}}
+async function muatLog(){logGalat='';logData=null;render();const u=usahaId;
+ try{const r=await perluData(sb.from('log').select('waktu,email,aksi').eq('usaha_id',u).order('id',{ascending:false}).limit(logBatas));if(u===usahaId)logData=r}catch(e){logGalat=e.code==='PGRST205'||e.code==='42P01'?'Log aktivitas belum diaktifkan di database.':'Log tidak bisa dimuat: '+e.message}
+ if(db&&page==='Log Aktivitas')render()}
 async function ambilAnggota(){const u=await perluData(sb.from('usaha').select('nama,maks').eq('id',usahaId).single()),
   akun=await perluData(sb.from('anggota').select('email,pemilik,hanya_lihat').eq('usaha_id',usahaId));
  const saya=akun.find(x=>x.email===aktifNama)||{};mfa={aktif:!!await faktorAktif(),baru:mfa.baru};
@@ -64,16 +67,18 @@ async function ambilAnggota(){const u=await perluData(sb.from('usaha').select('n
 async function muat(u){usahaId=u.id;await ambilAnggota();
  db=await muatIsi();aktifAt=Date.now();page='Ringkasan';segar=true;const k=$('#kunci');k.hidden=true;k.innerHTML='';document.body.classList.remove('terkunci');render();scrollTo(0,0)}
 
-const simpan=()=>{const isi=JSON.parse(JSON.stringify(db));tertunda++;
+const simpan=aksi=>{const isi=JSON.parse(JSON.stringify(db));tertunda++;
  return antre=antre.then(async()=>{
-   const{data,error}=await sb.rpc('simpan_data',{p_usaha:usahaId,p_versi:versi,p_isi:isi});
+   const p={p_usaha:usahaId,p_versi:versi,p_isi:isi};let{data,error}=await sb.rpc('simpan_data',{...p,p_aksi:aksi||''});
+   // database yang belum diperbarui belum mengenal log: tetap simpan datanya
+   if(error&&error.code==='PGRST202')({data,error}=await sb.rpc('simpan_data',p));
    if(!error){versi=data;gagalSimpan=false;return}
    if(error.message.includes('versi')){db=await muatIsi();form={items:[{}]};segar=true;pesan='Tidak tersimpan: data baru saja diubah pengguna lain. Sudah dimuat ulang, silakan isi lagi.';render();return}
    throw error
  }).catch(e=>{gagalSimpan=true;pesan=e.message==='ditolak'?'Tidak tersimpan: sesi sudah berakhir. Catat perubahan terakhir, lalu keluar dan masuk lagi.':e.message==='hanya lihat'?'Tidak tersimpan: akun Anda sekarang hanya bisa melihat. Muat ulang halaman.':'Tidak tersimpan: sambungan ke server bermasalah. Jangan tutup halaman, coba simpan lagi.';render()}).finally(()=>tertunda--)};
 addEventListener('beforeunload',e=>{if(tertunda||gagalSimpan){e.preventDefault();e.returnValue=''}});
 
-async function keluar(g){await antre;try{await sb.rpc('tutup_sesi')}catch(e){}await sb.auth.signOut({scope:'local'});db=null;mfa={};gagalSimpan=false;form={items:[{}]};P=null;sheets=[];hasil='';pesan='';page='Ringkasan';segar=true;layarMasuk(g)}
+async function keluar(g){await antre;try{await sb.rpc('tutup_sesi')}catch(e){}await sb.auth.signOut({scope:'local'});db=null;mfa={};gagalSimpan=false;form={items:[{}]};P=null;sheets=[];hasil='';pesan='';logData=null;page='Ringkasan';segar=true;layarMasuk(g)}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;
  if(k==='keluar'||k==='kunci')keluar();else jalan(k,b)});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('#kunci input')){e.preventDefault();$('#kunci .p').click()}});
@@ -105,7 +110,7 @@ const aksiAman={
   if(salah){pesan=salah.status===429?'Terlalu sering mencoba. Tunggu sebentar.':salah.status===400?'Kata sandi lama salah.':'Tidak berhasil: '+salah.message;return render()}
   await cek.auth.signOut({scope:'local'});
   const{error}=await sb.auth.updateUser({password:baru});if(!error)await sb.auth.signOut({scope:'others'});pesan=error?'Tidak berhasil: '+error.message:'Tersimpan.';segar=!error;render()},
- async gantiUsaha(){await antre;await sb.rpc('tutup_sesi');db=null;form={items:[{}]};P=null;sheets=[];hasil='';pesan='';await layarPilih()}};
+ async gantiUsaha(){await antre;await sb.rpc('tutup_sesi');db=null;form={items:[{}]};P=null;sheets=[];hasil='';pesan='';logData=null;await layarPilih()}};
 function viewKeamanan(){const p=brankas.pemilik;
  return card(`Orang yang boleh masuk (${brankas.akun.length} dari ${brankas.maks})`,brankas.akun.map(a=>`<div class="row"><b>${esc(a.email)}</b>${a.pemilik?tag('ok','Pemilik'):p?`${tag(a.hanya_lihat?'warn':'ok',a.hanya_lihat?'Hanya lihat':'Boleh mengubah')}<button data-act="aturPeran" data-v="${esc(a.email)}">${a.hanya_lihat?'Izinkan mengubah':'Jadikan hanya lihat'}</button><button data-act="hapusEmail" data-v="${esc(a.email)}">${yakin==='hapusEmail'&&akanHapus===a.email?'Tekan lagi untuk hapus':'Keluarkan'}</button>`:''}</div>`).join('')
    +(p?`<div class="grid">${F('Email orang yang ditambahkan',inp('ae','email'))}</div><div><button class="p" data-act="tambahEmail">Tambah orang</button></div><div class="grid">${F('Jumlah orang yang boleh masuk (1–10)',inp('mk','number',brankas.maks))}</div><div><button data-act="aturMaks">Ubah jumlah</button></div>`:'<span class="mut">Hanya pemilik yang bisa mengubah daftar ini.</span>'))

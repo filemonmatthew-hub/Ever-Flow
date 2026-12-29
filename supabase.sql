@@ -25,6 +25,11 @@ create table private.pembuat(email text primary key check (email = lower(email))
 create table private.cadangan(usaha_id uuid not null references public.usaha on delete cascade, tanggal date not null,
   versi int not null, isi jsonb not null, primary key (usaha_id, tanggal));
 
+-- catatan aktivitas: hanya bisa dibaca dari aplikasi; diisi oleh fungsi database (email dan waktu dari server)
+create table public.log(id bigserial primary key, usaha_id uuid not null references public.usaha on delete cascade,
+  waktu timestamptz not null default now(), email text not null, aksi text not null);
+create index on public.log(usaha_id, id desc);
+
 -- akun yang menyalakan verifikasi dua langkah tidak dikenali sampai kodenya dimasukkan (aal2)
 create function private.email() returns text language sql stable set search_path = '' as $$
   select case when coalesce(auth.jwt()->>'is_anonymous','false') <> 'true'
@@ -45,6 +50,8 @@ create function private.buka(u uuid) returns void language sql set search_path =
 -- anggota yang bukan "hanya lihat"
 create function private.boleh_ubah(u uuid) returns boolean language sql stable security definer set search_path = '' as $$
   select private.anggota_dari(u) and exists(select 1 from public.anggota a where a.usaha_id = u and a.email = private.email() and not a.hanya_lihat) $$;
+create function private.catat(u uuid, t text) returns void language sql set search_path = '' as $$
+  insert into public.log(usaha_id, email, aksi) values (u, private.email(), left(t, 600)) $$;
 create function private.cek_sandi(p text) returns void language plpgsql immutable set search_path = '' as $$
 begin if p is null or length(p) < 8 or octet_length(p) > 72 then raise exception 'sandi 8-72 karakter'; end if; end $$;
 
@@ -52,17 +59,20 @@ alter table public.usaha enable row level security;
 alter table public.anggota enable row level security;
 alter table public.data enable row level security;
 alter table public.riwayat enable row level security;
+alter table public.log enable row level security;
 
 -- dari aplikasi hanya boleh MEMBACA milik usahanya sendiri; tidak ada tulis langsung
-revoke all on public.usaha, public.anggota, public.data, public.riwayat from anon, authenticated;
-grant select on public.usaha, public.anggota, public.data, public.riwayat to authenticated;
+revoke all on public.usaha, public.anggota, public.data, public.riwayat, public.log from anon, authenticated;
+revoke all on sequence public.log_id_seq from anon, authenticated;
+grant select on public.usaha, public.anggota, public.data, public.riwayat, public.log to authenticated;
 create policy baca on public.usaha   for select to authenticated using (private.anggota_dari(id));
 create policy baca on public.anggota for select to authenticated using (private.anggota_dari(usaha_id));
 create policy baca on public.data    for select to authenticated using (private.anggota_dari(usaha_id));
 create policy baca on public.riwayat for select to authenticated using (private.anggota_dari(usaha_id));
+create policy baca on public.log     for select to authenticated using (private.anggota_dari(usaha_id));
 
 -- satu-satunya jalan menyimpan: cek anggota, cek versi, simpan salinan lama
-create function public.simpan_data(p_usaha uuid, p_versi int, p_isi jsonb) returns int
+create function public.simpan_data(p_usaha uuid, p_versi int, p_isi jsonb, p_aksi text default '') returns int
 language plpgsql security definer set search_path = '' as $$
 declare lama public.data;
 begin
@@ -83,6 +93,8 @@ begin
   end if;
   update public.data d set isi = p_isi, versi = p_versi + 1, diubah_oleh = private.email(), diubah_pada = now()
    where d.usaha_id = p_usaha;
+  perform private.catat(p_usaha, coalesce(nullif(trim(p_aksi), ''), 'Menyimpan data'));
+  delete from public.log l where l.usaha_id = p_usaha and l.waktu < now() - interval '2 years';
   return p_versi + 1;
 end $$;
 
@@ -103,6 +115,7 @@ begin
   insert into public.data(usaha_id) values (u);
   insert into private.sandi_usaha values (u, extensions.crypt(p_sandi, extensions.gen_salt('bf', 10)));
   perform private.buka(u);
+  perform private.catat(u, 'Membuat perusahaan');
   return u;
 end $$;
 
@@ -117,9 +130,13 @@ begin
   if not exists(select 1 from private.sandi_usaha s where s.usaha_id = p_usaha and s.hash = extensions.crypt(p_sandi, s.hash)) then
     update private.percobaan p set gagal = c.gagal + 1,
       sampai = case when c.gagal + 1 >= 5 then now() + interval '15 minutes' end where p.usaha_id = p_usaha and p.email = e;
+    perform private.catat(p_usaha, case when c.gagal + 1 >= 5 then 'Salah kata sandi perusahaan 5 kali, dikunci 15 menit' else 'Salah kata sandi perusahaan' end);
     return 'salah';
   end if;
   update private.percobaan p set gagal = 0, sampai = null where p.usaha_id = p_usaha and p.email = e;
+  if not exists(select 1 from private.sesi s where s.usaha_id = p_usaha and s.session_id = auth.jwt()->>'session_id' and s.sampai > now()) then
+    perform private.catat(p_usaha, 'Masuk ke perusahaan');
+  end if;
   perform private.buka(p_usaha);
   return 'ok';
 end $$;
@@ -131,6 +148,7 @@ begin
   perform 1 from public.usaha u where u.id = p_usaha for update;
   if p_maks < (select count(*) from public.anggota a where a.usaha_id = p_usaha) then return 'kurang'; end if;
   update public.usaha u set maks = p_maks where u.id = p_usaha;
+  perform private.catat(p_usaha, 'Mengubah jumlah orang yang boleh masuk menjadi ' || p_maks);
   return 'ok';
 end $$;
 
@@ -143,6 +161,7 @@ begin
   if exists(select 1 from public.anggota a where a.usaha_id = p_usaha and a.email = e) then return 'sudah'; end if;
   if (select count(*) from public.anggota a where a.usaha_id = p_usaha) >= batas then return 'penuh'; end if;
   insert into public.anggota values (p_usaha, e, false);
+  perform private.catat(p_usaha, 'Menambahkan orang: ' || e);
   return 'ok';
 end $$;
 
@@ -151,6 +170,7 @@ begin
   if not private.pemilik(p_usaha) then raise exception 'ditolak'; end if;
   update public.anggota a set hanya_lihat = coalesce(p_hanya_lihat, true) where a.usaha_id = p_usaha and a.email = p_email and not a.pemilik;
   if not found then return 'tidakada'; end if;
+  perform private.catat(p_usaha, case when coalesce(p_hanya_lihat, true) then 'Menjadikan hanya lihat: ' else 'Mengizinkan mengubah data: ' end || p_email);
   return 'ok';
 end $$;
 
@@ -158,6 +178,7 @@ create function public.hapus_anggota(p_usaha uuid, p_email text) returns text la
 begin
   if not private.pemilik(p_usaha) then raise exception 'ditolak'; end if;
   delete from public.anggota a where a.usaha_id = p_usaha and a.email = p_email and not a.pemilik;
+  if found then perform private.catat(p_usaha, 'Mengeluarkan orang: ' || p_email); end if;
   delete from private.sesi s where s.usaha_id = p_usaha and s.email = p_email and s.email <> private.email();
   return 'ok';
 end $$;
@@ -171,6 +192,7 @@ begin
   perform private.cek_sandi(p_baru);
   update private.sandi_usaha s set hash = extensions.crypt(p_baru, extensions.gen_salt('bf', 10)) where s.usaha_id = p_usaha;
   delete from private.sesi x where x.usaha_id = p_usaha and x.session_id <> auth.jwt()->>'session_id';
+  perform private.catat(p_usaha, 'Mengganti kata sandi perusahaan');
   return 'ok';
 end $$;
 
