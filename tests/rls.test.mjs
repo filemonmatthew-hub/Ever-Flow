@@ -3,6 +3,7 @@ import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
 const db=new PGlite({extensions:{pgcrypto}});
 await db.exec(`create role anon; create role authenticated; create schema auth; create schema extensions; grant usage on schema extensions to anon, authenticated;
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('app.jwt',true),''),'{}')::jsonb $$;
+create table auth.mfa_factors(user_id uuid, status text);
 grant usage on schema auth, public to anon, authenticated; grant execute on function auth.jwt() to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;`);
 await db.exec(fs.readFileSync('supabase.sql','utf8'));

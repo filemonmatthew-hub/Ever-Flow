@@ -22,7 +22,8 @@ HTML, CSS, dan JavaScript tanpa framework. Supabase (Postgres dan Auth) untuk ak
 | `web/` | hasil build yang di-deploy |
 | `build.py` | merakit `src/` menjadi `web/` |
 | `supabase.sql` | tabel dan aturan akses |
-| `tests/rls.test.mjs` | tes aturan akses |
+| `migrasi/` | perubahan untuk database yang sudah terpasang |
+| `tests/` | tes aturan akses |
 | `PANDUAN.md` | cara memasang dan memulihkan akses |
 
 ## Mengubah dan deploy
@@ -39,11 +40,11 @@ Di Vercel, sambungkan repo ini dan set **Root Directory** ke `web`.
 
     npm install --no-save @electric-sql/pglite
     node tests/rls.test.mjs
+    node tests/penguatan.test.mjs
 
 ## Keamanan
 `web/config.js` hanya berisi URL project dan *publishable key*, yang memang boleh terlihat di browser. Jangan pernah menaruh `service_role`, secret key, App password, atau Client Secret di repo ini.
 
 ## Yang belum
-- Library pembaca Excel (0.18.5) perlu diganti ke 0.20.3 atau lebih baru.
 - Cek "bukan robot" (Turnstile) dan tombol lupa kata sandi.
 - Uji impor dengan file asli dari Accurate dan uji cetak di Epson LX-300.

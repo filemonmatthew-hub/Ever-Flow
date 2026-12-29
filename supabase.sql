@@ -5,7 +5,8 @@ create extension if not exists pgcrypto with schema extensions;
 create table public.usaha(id uuid primary key default gen_random_uuid(), nama text not null,
   maks int not null default 2 check (maks between 1 and 10));
 create table public.anggota(usaha_id uuid not null references public.usaha on delete cascade,
-  email text not null check (email = lower(email)), pemilik boolean not null default false, primary key (usaha_id, email));
+  email text not null check (email = lower(email)), pemilik boolean not null default false,
+  hanya_lihat boolean not null default false, constraint pemilik_bisa_ubah check (not (pemilik and hanya_lihat)), primary key (usaha_id, email));
 create table public.data(usaha_id uuid primary key references public.usaha on delete cascade,
   isi jsonb, versi int not null default 0, diubah_oleh text, diubah_pada timestamptz not null default now());
 create table public.riwayat(id bigserial primary key, usaha_id uuid not null references public.usaha on delete cascade,
@@ -16,7 +17,7 @@ create table private.sandi_usaha(usaha_id uuid primary key references public.usa
 create table private.percobaan(usaha_id uuid not null references public.usaha on delete cascade, email text not null,
   gagal int not null default 0, sampai timestamptz, primary key (usaha_id, email));
 create table private.sesi(session_id text not null, usaha_id uuid not null references public.usaha on delete cascade,
-  email text not null, sampai timestamptz not null, primary key (session_id, usaha_id));
+  email text not null, sampai timestamptz not null, mulai timestamptz not null default now(), primary key (session_id, usaha_id));
 
 -- hanya email di daftar ini yang boleh membuat perusahaan
 create table private.pembuat(email text primary key check (email = lower(email)));
@@ -24,8 +25,12 @@ create table private.pembuat(email text primary key check (email = lower(email))
 create table private.cadangan(usaha_id uuid not null references public.usaha on delete cascade, tanggal date not null,
   versi int not null, isi jsonb not null, primary key (usaha_id, tanggal));
 
+-- akun yang menyalakan verifikasi dua langkah tidak dikenali sampai kodenya dimasukkan (aal2)
 create function private.email() returns text language sql stable set search_path = '' as $$
-  select case when coalesce(auth.jwt()->>'is_anonymous','false') <> 'true' then lower(auth.jwt()->>'email') end $$;
+  select case when coalesce(auth.jwt()->>'is_anonymous','false') <> 'true'
+    and (coalesce(auth.jwt()->>'aal','aal1') = 'aal2' or not exists(select 1 from auth.mfa_factors f
+      where f.user_id = (auth.jwt()->>'sub')::uuid and f.status = 'verified'))
+    then lower(auth.jwt()->>'email') end $$;
 
 -- data terbuka hanya kalau: masih terdaftar di perusahaan itu DAN sesi ini sudah memasukkan sandi perusahaan
 create function private.anggota_dari(u uuid) returns boolean language sql stable security definer set search_path = '' as $$
@@ -35,8 +40,11 @@ create function private.pemilik(u uuid) returns boolean language sql stable secu
   select private.anggota_dari(u) and exists(select 1 from public.anggota a where a.usaha_id = u and a.email = private.email() and a.pemilik) $$;
 create function private.buka(u uuid) returns void language sql set search_path = '' as $$
   delete from private.sesi where sampai < now();
-  insert into private.sesi values (auth.jwt()->>'session_id', u, private.email(), now() + interval '12 hours')
-  on conflict (session_id, usaha_id) do update set sampai = excluded.sampai, email = excluded.email $$;
+  insert into private.sesi(session_id, usaha_id, email, sampai) values (auth.jwt()->>'session_id', u, private.email(), now() + interval '30 minutes')
+  on conflict (session_id, usaha_id) do update set sampai = excluded.sampai, email = excluded.email, mulai = now() $$;
+-- anggota yang bukan "hanya lihat"
+create function private.boleh_ubah(u uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select private.anggota_dari(u) and exists(select 1 from public.anggota a where a.usaha_id = u and a.email = private.email() and not a.hanya_lihat) $$;
 create function private.cek_sandi(p text) returns void language plpgsql immutable set search_path = '' as $$
 begin if p is null or length(p) < 8 or octet_length(p) > 72 then raise exception 'sandi 8-72 karakter'; end if; end $$;
 
@@ -59,6 +67,7 @@ language plpgsql security definer set search_path = '' as $$
 declare lama public.data;
 begin
   if not private.anggota_dari(p_usaha) then raise exception 'ditolak'; end if;
+  if not private.boleh_ubah(p_usaha) then raise exception 'hanya lihat'; end if;
   if jsonb_typeof(p_isi->'trx') is distinct from 'array' or octet_length(p_isi::text) > 8000000 then
     raise exception 'data tidak sah'; end if;
   select * into lama from public.data d where d.usaha_id = p_usaha for update;
@@ -137,6 +146,14 @@ begin
   return 'ok';
 end $$;
 
+create function public.atur_peran(p_usaha uuid, p_email text, p_hanya_lihat boolean) returns text language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.pemilik(p_usaha) then raise exception 'ditolak'; end if;
+  update public.anggota a set hanya_lihat = coalesce(p_hanya_lihat, true) where a.usaha_id = p_usaha and a.email = p_email and not a.pemilik;
+  if not found then return 'tidakada'; end if;
+  return 'ok';
+end $$;
+
 create function public.hapus_anggota(p_usaha uuid, p_email text) returns text language plpgsql security definer set search_path = '' as $$
 begin
   if not private.pemilik(p_usaha) then raise exception 'ditolak'; end if;
@@ -160,6 +177,14 @@ end $$;
 create function public.tutup_sesi() returns void language sql security definer set search_path = '' as $$
   delete from private.sesi where session_id = auth.jwt()->>'session_id' $$;
 
+-- dipanggil aplikasi tiap beberapa menit selama dipakai; paling lama 12 jam sejak sandi perusahaan dimasukkan
+create function public.perpanjang_sesi() returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  update private.sesi s set sampai = least(now() + interval '30 minutes', s.mulai + interval '12 hours')
+   where s.session_id = auth.jwt()->>'session_id' and s.email = private.email() and s.sampai > now();
+  return found;
+end $$;
+
 revoke all on schema private from public;
 grant usage on schema private to authenticated;
 revoke all on all tables in schema private from anon, authenticated;
@@ -167,7 +192,7 @@ revoke execute on all functions in schema private from public;
 grant execute on function private.anggota_dari(uuid) to authenticated;
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as s from pg_proc p where p.pronamespace = 'public'::regnamespace
-     and p.proname in ('simpan_data','daftar_usaha','buat_usaha','masuk_usaha','atur_maks','tambah_anggota','hapus_anggota','ganti_sandi_usaha','tutup_sesi') loop
+     and p.proname in ('simpan_data','daftar_usaha','buat_usaha','masuk_usaha','atur_maks','tambah_anggota','hapus_anggota','ganti_sandi_usaha','tutup_sesi','atur_peran','perpanjang_sesi') loop
     execute format('revoke execute on function %s from public, anon', f.s);
     execute format('grant execute on function %s to authenticated', f.s);
   end loop; end $$;

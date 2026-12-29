@@ -78,6 +78,11 @@ Kalau ada dua perusahaan bernama sama, pakai id-nya dari tabel `usaha`.
 ## Kalau lupa kata sandi akun
 Belum ada tombol "lupa kata sandi" di aplikasi. Hubungi pengelola untuk menyetel ulang lewat Supabase.
 
+## Kalau HP autentikator hilang
+Pastikan dulu yang meminta memang pemilik akunnya. Lalu di SQL Editor:
+
+    delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'email@gmail.com');
+
 ## Kalau HP hilang atau akun dibobol
 Ganti kata sandi akun dan perusahaan, lalu keluarkan sesi:
 
