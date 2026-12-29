@@ -72,9 +72,23 @@ function cekNomor(a){const ada=k=>a.bagian.some(b=>b.k===k),th=ada('tahun')||ada
  if(a.reset==='hari'&&!(th&&bl&&ada('tanggal')))return 'Reset setiap hari butuh komponen tanggal, bulan, dan tahun, supaya nomornya tidak kembar.';
  if(a.reset==='bulan'&&!(th&&bl))return 'Reset setiap bulan butuh komponen bulan dan tahun, supaya nomornya tidak kembar.';
  if(a.reset==='tahun'&&!th)return 'Reset setiap tahun butuh komponen tahun, supaya nomornya tidak kembar.';return ''}
+// geser komponen (mouse dan sentuh). Yang dipindah elemen lain, supaya sentuhan tidak terputus.
+function pakaiUrutan(urut,fokus){form.n.bagian=urut.map(i=>form.n.bagian[i]);segar=false;render();if(fokus!=null)$(`[data-seret="${fokus}"]`)?.focus()}
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('[data-seret]');if(!db||!c||e.target.closest('button')||e.button>0)return;e.preventDefault();
+ const kotak=c.parentElement,id=e.pointerId;c.classList.add('diseret');
+ const gerak=ev=>{if(ev.pointerId!==id)return;const t=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-seret]');if(!t||t===c||t.parentElement!==kotak)return;
+  const r=t.getBoundingClientRect(),kiri=ev.clientX<r.left+r.width/2,a=[...kotak.children],diKanan=a.indexOf(t)>a.indexOf(c);
+  // yang dipindah komponen lain (bukan yang dipegang), urutannya sesama mereka tetap
+  if(diKanan&&!kiri)a.slice(a.indexOf(c)+1,a.indexOf(t)+1).forEach(x=>kotak.insertBefore(x,c));
+  else if(!diKanan&&kiri){const sesudah=c.nextSibling;a.slice(a.indexOf(t),a.indexOf(c)).forEach(x=>kotak.insertBefore(x,sesudah))}};
+ const lepas=ev=>{if(ev.pointerId!==id)return;['pointermove','pointerup','pointercancel'].forEach((n,k)=>document.removeEventListener(n,k?lepas:gerak));
+  if(!c.isConnected)return;c.classList.remove('diseret');const urut=[...kotak.children].map(x=>+x.dataset.seret);if(urut.some((v,i)=>v!==i))pakaiUrutan(urut)};
+ document.addEventListener('pointermove',gerak);document.addEventListener('pointerup',lepas);document.addEventListener('pointercancel',lepas)});
+document.addEventListener('keydown',e=>{const c=db&&e.target.closest&&e.target.closest('[data-seret]'),d=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;if(!c||e.target!==c||!d)return;
+ const i=+c.dataset.seret,j=i+d,urut=form.n.bagian.map((_,k)=>k);if(j<0||j>=urut.length)return;e.preventDefault();[urut[i],urut[j]]=[urut[j],urut[i]];pakaiUrutan(urut,j)});
 function contohNomor(a){return bentuk(a,hari,(a.id?counterAkhir(a,periode(a,hari)):0)+1)}
 function penomoranHalaman(){const n=form.n=form.n||AWAL_NOMOR(),lama=n.id&&(db.nomor||[]).find(a=>a.id===n.id),k=form.bk||'teks';
- const chip=n.bagian.map((b,i)=>`<button type="button" data-act="buangBagian" data-v="${i}" aria-label="Buang ${esc(b.k==='teks'?b.v:LABEL_BAGIAN[b.k])}">${esc(b.k==='teks'?b.v:LABEL_BAGIAN[b.k])} ×</button>`).join(' ');
+ const chip=n.bagian.map((b,i)=>{const t=esc(b.k==='teks'?b.v:LABEL_BAGIAN[b.k]);return `<span class="geser" data-seret="${i}" tabindex="0" aria-label="${t}, geser atau pakai panah kiri dan kanan untuk memindah"><i aria-hidden="true">⠿</i>${t}<button type="button" data-act="buangBagian" data-v="${i}" aria-label="Buang ${t}">×</button></span>`}).join('');
  const rows=(db.nomor||[]).map(a=>[esc(a.nama),TRANSAKSI[a.tipe][0],RESET[a.reset],esc(contohNomor(a)),`<button data-act="ubahNomor" data-v="${a.id}">Ubah</button> <button data-act="hapusNomor" data-v="${a.id}">${yakin==='n'+a.id?'Yakin hapus?':'Hapus'}</button>`]);
  let counter='';
  if(lama){const per=[...new Set([...semuaCatatan().filter(t=>t.nid===lama.id).map(t=>periode(lama,t.tgl)),...Object.keys(lama.lanjut||{}),periode(lama,hari)])].sort().reverse();
@@ -83,7 +97,8 @@ function penomoranHalaman(){const n=form.n=form.n||AWAL_NOMOR(),lama=n.id&&(db.n
    +`<div class="grid">${F('Periode dari tanggal',inp('ct','date',hari))}${F('Nomor berikutnya',inp('cn','number','','min="1" placeholder="misal 124"'))}</div><span class="mut">Dipakai untuk melanjutkan nomor dari Accurate. Nomor yang sudah terpakai tidak bisa diulang.</span><div><button data-act="simpanCounter">Simpan counter</button></div>`)}
  return card(lama?'Ubah penomoran':'Penomoran baru',`<div class="grid">${F('Nama',inp('nnama','text',n.nama,'maxlength="60" data-n="nama" placeholder="Faktur Penjualan"'))}${F('Tipe transaksi',sel('ntipe',Object.entries(TRANSAKSI).map(([k,t])=>[k,t[0]]),n.tipe,'data-n="tipe"'))}${F('Tipe penomoran',sel('nreset',Object.entries(RESET),n.reset,'data-n="reset"'))}${F('Jumlah digit counter',inp('ndigit','number',n.digit,'min="1" max="10" data-n="digit"'))}</div>
  <div class="grid">${F('Komponen penomoran',sel('bk',Object.entries(BAGIAN),k,'data-f="bk"'))}${k==='teks'?F('Isi teks',inp('bv','text','','maxlength="12" placeholder="SI atau . atau /"')):''}</div><div><button data-act="tambahBagian">+ Tambah komponen</button></div>
- <div style="display:flex;flex-wrap:wrap;gap:6px">${chip||'<span class="mut">Belum ada komponen.</span>'}</div>
+ <span class="mut">Geser komponen untuk mengubah urutannya.</span>
+ <div class="susun">${chip||'<span class="mut">Belum ada komponen.</span>'}</div>
  <div class="bayar"><div><span class="mut">Contoh hasil penomoran</span><div class="big" id="ncontoh">${esc(contohNomor(n))}</div></div><div class="row">${lama?'<button data-act="batalNomor">Batal ubah</button>':''}<button class="p" data-act="simpanNomor">${lama?'Simpan perubahan':'Simpan penomoran'}</button></div></div>`)
  +counter+card('Daftar penomoran',tabel(['Nama','Tipe transaksi','Tipe penomoran','Berikutnya',''],rows,'Belum ada. Semua transaksi masih memakai nomor standar (PJ-001, PB-001, dan seterusnya).'));}
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.n;if(!db||!k||!form.n)return;form.n[k]=k==='digit'?Math.round(+e.target.value||0):e.target.value;

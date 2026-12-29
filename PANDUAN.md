@@ -92,6 +92,7 @@ Ganti kata sandi akun dan perusahaan, lalu keluarkan sesi:
 
 Menu **Penomoran** mengatur bentuk nomor tiap jenis transaksi: nama, tipe transaksi, kapan diulang (harian, bulanan, tahunan, atau tidak), jumlah digit, dan komponennya. Contoh: `SI.2026.12.00123`.
 
+- Urutan komponen bisa diubah dengan digeser.
 - Tanpa pengaturan, nomor tetap standar (PJ-001, PB-001, dan seterusnya).
 - Kalau satu jenis punya lebih dari satu penomoran, pilih di kotak **Nomor** pada formulirnya.
 - Untuk melanjutkan nomor dari Accurate: tekan **Ubah** pada penomorannya, lalu isi **Nomor berikutnya** di "Counter per periode".
