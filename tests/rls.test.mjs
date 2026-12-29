@@ -37,4 +37,13 @@ await coba('simpan dengan aksi','select simpan_data($1,$2,$3,$4)',[uid,106,'{"tr
 await coba('baca log terbaru','select email,aksi from log order by id desc limit 3');
 await coba('hapus log','delete from log');await coba('ubah log',"update log set aksi='x'");await coba('sisip log',`insert into log(usaha_id,email,aksi) values($1,'x','x')`,[uid]);await coba('panggil catat','select private.catat($1,$2)',[uid,'palsu']);
 await sebagai('authenticated',X);await coba('asing baca log','select count(*) from log');await sebagai('anon',X);await coba('anon baca log','select count(*) from log');
+// hapus perusahaan
+await sebagai('authenticated',A,'h1');await coba('masuk untuk hapus',...M('sandi-baru-9'));
+const hapus=(n,s)=>['select hapus_usaha($1,$2,$3) r',[uid,n,s]];
+await sebagai('authenticated',X);await coba('asing hapus',...hapus('UD Uji','sandi-baru-9'));await sebagai('anon',X);await coba('anon hapus',...hapus('UD Uji','sandi-baru-9'));
+await sebagai('authenticated',B);await coba('bukan pemilik hapus',...hapus('UD Uji','sandi-baru-9'));
+await sebagai('authenticated',A,'h1');await coba('nama salah',...hapus('UD Lain','sandi-baru-9'));await coba('sandi salah',...hapus('UD Uji','ngawur-123'));
+await db.exec('reset role');await coba('masih ada','select count(*)::int n from public.usaha where id=$1',[uid]);
+await db.exec('delete from private.percobaan');await sebagai('authenticated',A,'h1');await coba('hapus benar',...hapus('UD Uji','sandi-baru-9'));
+await db.exec('reset role');for(const t of ['public.usaha','public.anggota','public.data','public.riwayat','public.log','private.sandi_usaha','private.sesi','private.cadangan'])await coba('sisa '+t,`select count(*)::int n from ${t} where ${t==='public.usaha'?'id':'usaha_id'}=$1`,[uid]);
 await db.exec('reset role');await coba('jenis catatan',"select distinct left(aksi,40) a from log order by a");

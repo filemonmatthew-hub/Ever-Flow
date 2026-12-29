@@ -88,6 +88,10 @@ Ganti kata sandi akun dan perusahaan, lalu keluarkan sesi:
 
     delete from private.sesi where email = 'email@gmail.com';
 
+## Hapus perusahaan
+
+Pemilik bisa menghapus perusahaan di **Keamanan** → **Hapus perusahaan ini**: ketik nama perusahaan dan kata sandinya, lalu tekan tombol dua kali. Semua datanya terhapus permanen, jadi ekspor dulu kalau masih perlu.
+
 ## Data contoh
 
 Di perusahaan yang masih kosong, buka **Impor Data** lalu tekan **Isi data contoh lengkap**. Semua menu terisi data karangan untuk uji coba. Jangan dipakai di perusahaan asli.

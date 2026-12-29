@@ -207,6 +207,18 @@ begin
   return found;
 end $$;
 
+-- hapus perusahaan beserta seluruh datanya: hanya pemilik, nama harus cocok, dan kata sandinya benar
+create function public.hapus_usaha(p_usaha uuid, p_nama text, p_sandi text) returns text language plpgsql security definer set search_path = '' as $$
+declare r text;
+begin
+  if not private.pemilik(p_usaha) then raise exception 'ditolak'; end if;
+  if not exists(select 1 from public.usaha u where u.id = p_usaha and u.nama = trim(p_nama)) then return 'nama'; end if;
+  r := public.masuk_usaha(p_usaha, p_sandi);
+  if r <> 'ok' then return r; end if;
+  delete from public.usaha u where u.id = p_usaha;
+  return 'ok';
+end $$;
+
 revoke all on schema private from public;
 grant usage on schema private to authenticated;
 revoke all on all tables in schema private from anon, authenticated;
@@ -214,7 +226,7 @@ revoke execute on all functions in schema private from public;
 grant execute on function private.anggota_dari(uuid) to authenticated;
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as s from pg_proc p where p.pronamespace = 'public'::regnamespace
-     and p.proname in ('simpan_data','daftar_usaha','buat_usaha','masuk_usaha','atur_maks','tambah_anggota','hapus_anggota','ganti_sandi_usaha','tutup_sesi','atur_peran','perpanjang_sesi') loop
+     and p.proname in ('simpan_data','daftar_usaha','buat_usaha','masuk_usaha','atur_maks','tambah_anggota','hapus_anggota','ganti_sandi_usaha','hapus_usaha','tutup_sesi','atur_peran','perpanjang_sesi') loop
     execute format('revoke execute on function %s from public, anon', f.s);
     execute format('grant execute on function %s to authenticated', f.s);
   end loop; end $$;

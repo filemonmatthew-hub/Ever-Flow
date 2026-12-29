@@ -834,6 +834,11 @@ const aksiAman={
   if(salah){pesan=salah.status===429?'Terlalu sering mencoba. Tunggu sebentar.':salah.status===400?'Kata sandi lama salah.':'Tidak berhasil: '+salah.message;return render()}
   await cek.auth.signOut({scope:'local'});
   const{error}=await sb.auth.updateUser({password:baru});if(!error)await sb.auth.signOut({scope:'others'});pesan=error?'Tidak berhasil: '+error.message:'Tersimpan.';segar=!error;render()},
+ async hapusUsaha(){const nama=val('hn'),sandi=val('hs');if(nama.trim()!==brankas.usaha){pesan='Ketik nama perusahaan persis: '+brankas.usaha;return render()}if(!sandi){pesan='Isi kata sandi perusahaan.';return render()}
+  if(yakin!=='hapusUsaha'){yakin='hapusUsaha';return render()}yakin='';await antre;
+  const{data,error}=await sb.rpc('hapus_usaha',{p_usaha:usahaId,p_nama:nama,p_sandi:sandi});
+  if(error||data!=='ok'){pesan='Tidak berhasil: '+(error?error.message:{nama:'nama perusahaan tidak cocok.',salah:'kata sandi perusahaan salah.',tunggu:'terlalu sering salah, coba lagi nanti.'}[data]||'ditolak.');return render()}
+  db=null;form={items:[{}]};P=null;sheets=[];hasil='';pesan='';logData=null;page='Ringkasan';segar=true;await layarPilih('Perusahaan '+nama.trim()+' sudah dihapus.')},
  async gantiUsaha(){await antre;await sb.rpc('tutup_sesi');db=null;form={items:[{}]};P=null;sheets=[];hasil='';pesan='';logData=null;await layarPilih()}};
 function viewKeamanan(){const p=brankas.pemilik;
  return card(`Orang yang boleh masuk (${brankas.akun.length} dari ${brankas.maks})`,brankas.akun.map(a=>`<div class="row"><b>${esc(a.email)}</b>${a.pemilik?tag('ok','Pemilik'):p?`${tag(a.hanya_lihat?'warn':'ok',a.hanya_lihat?'Hanya lihat':'Boleh mengubah')}<button data-act="aturPeran" data-v="${esc(a.email)}">${a.hanya_lihat?'Izinkan mengubah':'Jadikan hanya lihat'}</button><button data-act="hapusEmail" data-v="${esc(a.email)}">${yakin==='hapusEmail'&&akanHapus===a.email?'Tekan lagi untuk hapus':'Keluarkan'}</button>`:''}</div>`).join('')
@@ -843,6 +848,7 @@ function viewKeamanan(){const p=brankas.pemilik;
  +card('Verifikasi dua langkah',mfa.aktif?`<div class="row">${tag('ok','Aktif')}<span class="mut">Masuk perlu kode dari aplikasi autentikator.</span><button data-act="mfaMati">${yakin==='mfaMati'?'Tekan lagi untuk mematikan':'Matikan'}</button></div>`
    :mfa.baru?`<span class="mut">Pindai dengan Google Authenticator atau aplikasi sejenis, lalu ketik 6 angkanya. Kalau tidak bisa memindai, ketik kunci di bawah gambar.</span><img class="qr" alt="Kode QR verifikasi" src="${esc(mfa.baru.qr)}"><code>${esc(mfa.baru.kunci)}</code><div class="grid">${F('Kode 6 angka',inp('kd','text','',KODE))}</div><div class="row"><button class="p" data-act="mfaSimpan">Aktifkan</button><button data-act="mfaBatal">Batal</button></div>`
    :'<span class="mut">Akun tetap aman walau kata sandinya bocor. Perlu aplikasi autentikator di HP.</span><div><button class="p" data-act="mfaMulai">Nyalakan</button></div>')
+ +(p?card('Hapus perusahaan ini',`<span class="mut">Semua data <b>${esc(brankas.usaha)}</b> (transaksi, barang, toko, riwayat) terhapus untuk semua orang dan tidak bisa dikembalikan. Kalau masih perlu, ekspor dulu di menu Impor Data.</span><div class="grid">${F('Ketik nama perusahaan',inp('hn','text','','autocomplete="off"'))}${sandiKolom('hs','Kata sandi perusahaan')}</div><div><button data-act="hapusUsaha">${yakin==='hapusUsaha'?'Tekan lagi untuk hapus selamanya':'Hapus perusahaan'}</button></div>`):'')
  +card('Perusahaan lain','<div><button data-act="gantiUsaha">Ganti perusahaan</button></div>')}
 Object.assign(act,aksiAman);
 mulai();
