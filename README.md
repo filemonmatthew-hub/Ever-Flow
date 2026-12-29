@@ -1,3 +1,5 @@
+<img src="logo/ever-flow.svg" width="72" alt="Logo Ever-Flow">
+
 # Ever-Flow
 
 Aplikasi pembukuan untuk distributor alat listrik dan peralatan rumah tangga: penjualan, pembelian, retur, stok (FIFO), piutang dan utang, kas, laporan, impor dan ekspor Excel, serta cetak.
