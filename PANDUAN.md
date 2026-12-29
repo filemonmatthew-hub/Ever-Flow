@@ -94,6 +94,12 @@ Ganti kata sandi akun dan perusahaan, lalu keluarkan sesi:
 - Klik baris, nama, atau nomor untuk melihat detailnya. Dari detail bisa diubah, dan bisa pindah ke data yang terkait.
 - **Stok** menampilkan mutasi tiap barang: tanggal, sumber, masuk, keluar, dan saldo untuk rentang tanggal yang dipilih.
 
+## Faktur, kode barang, dan retur
+
+- Setiap barang punya **kode**. Barang baru diberi kode otomatis kalau dikosongkan.
+- Klik faktur untuk melihat **Rincian barang** dan **Informasi faktur** (pembayaran dan retur).
+- Retur penjualan dan retur pembelian ada di menu terpisah. Nilai barang baik dan barang rusak diisi masing-masing.
+
 ## Hapus perusahaan
 
 Pemilik bisa menghapus perusahaan di **Keamanan** → **Hapus perusahaan ini**: ketik nama perusahaan dan kata sandinya, lalu tekan tombol dua kali. Semua datanya terhapus permanen, jadi ekspor dulu kalau masih perlu.

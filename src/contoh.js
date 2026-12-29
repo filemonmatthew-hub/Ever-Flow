@@ -7,7 +7,7 @@ function contohLengkap(hari){
  ['Kipas angin duduk 12 inci','pcs',45,135000,165000,8],['Kipas angin berdiri 16 inci','pcs',40,165000,199000,8],['Kipas angin dinding 16 inci','pcs',30,150000,184000,6],['Exhaust fan 8 inci','pcs',35,95000,120000,30],
  ['Kabel NYA 1,5 mm 100 m','roll',40,285000,335000,5],['Kabel NYM 2x1,5 50 m','roll',35,310000,365000,5],['Kabel NYM 3x2,5 50 m','roll',20,640000,735000,15],['Stop kontak 4 lubang','pcs',150,22000,30000,20],['Saklar tunggal','pcs',300,7500,11000,40],['Steker arde','pcs',300,5000,8000,40],['MCB 6A','pcs',100,31000,41000,15],['Dispenser air','pcs',12,185000,235000,10]];
  const db={barang:[],harga:[],pelanggan:[],pemasok:[],trx:[],pesanan:[],arsip:[],akun:[],nomor:[]};
- const stok={};B.forEach(([nama,satuan,q,, ,min],i)=>{db.barang.push({id:'cb'+i,nama,satuan,min});stok['cb'+i]=q});
+ const stok={};B.forEach(([nama,satuan,q,, ,min],i)=>{db.barang.push({id:'cb'+i,nama,satuan,min,kode:String(100301+i)});stok['cb'+i]=q});
  const KOTA=['Bandung','Cimahi','Lembang','Soreang','Padalarang','Sumedang','Garut','Cianjur'];
  ['Toko Terang Jaya','Toko Sinar Abadi','Toko Cahaya Baru','Toko Maju Lancar','Toko Berkah Elektrik','Toko Sumber Rejeki','Toko Mitra Listrik','Toko Karya Mandiri','Toko Sejahtera','Toko Bintang Timur'].forEach((nama,i)=>db.pelanggan.push({id:'ct'+i,nama,alamat:`Jl. Contoh ${i+1}, ${KOTA[i%8]}`,telp:'0800-0000-'+(1001+i),top:[30,30,45,14,30,60,30,14,45,30][i]}));
  ['PT Contoh Lampu Nusantara','PT Contoh Kabel Prima','CV Contoh Elektrik Jaya','PT Contoh Kipas Sejuk','CV Contoh Alat Listrik'].forEach((nama,i)=>db.pemasok.push({id:'cs'+i,nama,alamat:`Jl. Pabrik Contoh ${i+1}, ${KOTA[(i+2)%8]}`,telp:'0800-1000-'+(1001+i),top:[30,45,30,60,14][i]}));

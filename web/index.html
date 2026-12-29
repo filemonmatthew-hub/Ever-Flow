@@ -115,6 +115,14 @@ h3{margin:0;font-size:15px}
 th.urut{cursor:pointer;user-select:none}th.urut::after{content:" ↕";opacity:.35}th[data-arah=naik]::after{content:" ↑";opacity:1;color:var(--acc)}th[data-arah=turun]::after{content:" ↓";opacity:1;color:var(--acc)}
 .urut-hp{display:none}@media(max-width:760px){.urut-hp{display:block;width:100%}}
 .info{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.info>div{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}.nama-detail{font-size:19px;margin:0}
+.jumlah-barang{font-weight:600;text-align:right}.daftar-barang{display:flex;flex-direction:column;gap:10px}
+.daftar-barang .item{grid-template-columns:minmax(0,2.2fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,.6fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) auto}
+.isi{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);min-width:0}.isi b{color:var(--fg);font-size:14.5px;font-weight:500;min-height:40px;display:flex;align-items:center;overflow-wrap:anywhere}.isi.r{text-align:right}.isi.r b{justify-content:flex-end}
+@media(max-width:1180px){.daftar-barang .item{grid-template-columns:repeat(4,minmax(0,1fr))}.daftar-barang .item>:first-child{grid-column:1/-1}}
+@media(max-width:560px){.daftar-barang .item{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.subtotal{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}.subtotal>div{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:180px;border:1px solid var(--line);border-radius:10px;padding:10px 14px}.subtotal b{font-size:18px}
+.cap{align-self:flex-start;border:2px solid currentColor;border-radius:8px;padding:3px 12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;transform:rotate(-3deg)}.cap.ok{color:#1a7f4b}.cap.bad{color:#c0362c}
+.ringkas>div,.riwayat>div{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}.riwayat>div>div{display:flex;flex-direction:column;min-width:0}.riwayat>div{cursor:pointer}.tumpuk{display:flex;flex-direction:column;gap:14px}
 .susun{display:flex;flex-wrap:wrap;gap:8px}
 .geser{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;background:var(--accsoft);padding:4px 4px 4px 10px;font-weight:600;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .geser i{font-style:normal;color:var(--mut)}.geser button{min-height:36px;padding:4px 10px}

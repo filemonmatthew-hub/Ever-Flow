@@ -149,8 +149,9 @@ const tglTeks=t=>t.split('-').reverse().join('/');
 const labelHarga=h=>`${tglTeks(h.tgl)} · ${rp(h.harga)}${h.toko?' · khusus toko':''}`;
 const hargaUntuk=(jual,pihak,id)=>id?hargaTerakhir(db,jual?'jual':'beli',id,jual?pihak:'',form.tgl||hari):'';
 function barisForm(jual,X){
- return form.items.map((i,n)=>{const hs=i.id?daftarHarga(db,jual?'jual':'beli',i.id,jual?form.pihak:''):[];const pil=hs.findIndex(h=>h.harga==i.harga);
-  return `<div class="item">${F('Barang',sel('b'+n,[['','Pilih barang'],...db.barang.map(b=>[b.id,`${b.nama} (stok ${X.stok[b.id].qty})`])],i.id,`data-i="${n}" data-k="id"`))}${F('Harga tanggal',sel('t'+n,[['','Ketik sendiri'],...hs.map(h=>[h.seq,labelHarga(h)])],i.seq??(pil>=0?hs[pil].seq:''),`data-i="${n}" data-k="seq"`))}${F('Jumlah'+(i.id?' ('+satuan(i.id)+')':''),inp('q'+n,'number',i.qty||'',`min="1" inputmode="numeric" data-i="${n}" data-k="qty"`))}${F('Harga',inp('h'+n,'number',i.harga??'',`min="0" inputmode="numeric" data-i="${n}" data-k="harga"`))}<button data-act="hapusBaris" data-v="${n}" aria-label="Hapus baris">×</button></div>`}).join('');}
+ const isian=form.items.filter(i=>i.id),jml=isian.reduce((s,i)=>s+(+i.qty||0),0),sel2=(l,v,k='')=>`<div class="isi ${k}"><span>${l}</span><b>${v}</b></div>`;
+ return `<div class="jumlah-barang">${isian.length} barang (${jml})</div><div class="daftar-barang">`+form.items.map((i,n)=>{const hs=i.id?daftarHarga(db,jual?'jual':'beli',i.id,jual?form.pihak:''):[];const pil=hs.findIndex(h=>h.harga==i.harga),b=i.id?brg(i.id):null;
+  return `<div class="item">${F('Nama barang',sel('b'+n,[['','Pilih barang'],...db.barang.map(x=>[x.id,`${x.nama}${x.kode?' · '+x.kode:''} (stok ${X.stok[x.id].qty})`])],i.id,`data-i="${n}" data-k="id"`))}${sel2('Kode',esc(b?.kode||'-'))}${F('Kuantitas',inp('q'+n,'number',i.qty||'',`min="1" inputmode="numeric" data-i="${n}" data-k="qty"`))}${sel2('Satuan',b?esc(b.satuan):'-')}${F('Harga',inp('h'+n,'number',i.harga??'',`min="0" inputmode="numeric" data-i="${n}" data-k="harga"`))}${F('Harga tanggal',sel('t'+n,[['','Ketik sendiri'],...hs.map(h=>[h.seq,labelHarga(h)])],i.seq??(pil>=0?hs[pil].seq:''),`data-i="${n}" data-k="seq"`))}${sel2('Total harga',rp((+i.qty||0)*(+i.harga||0)),'r')}<button data-act="hapusBaris" data-v="${n}" aria-label="Hapus baris">×</button></div>`}).join('')+'</div>';}
 const lamaTempo=(jual,id)=>+((jual?db.pelanggan:db.pemasok).find(p=>p.id===id)||{}).top||0;
 const tambahHari=(tgl,n)=>new Date(Date.parse(tgl)+n*864e5).toISOString().slice(0,10);
 const caraBayar=jual=>form.cara||(lamaTempo(jual,form.pihak)?'tempo':'lunas');
@@ -241,12 +242,12 @@ const view={
  return card('Penyesuaian persediaan',`<div class="grid">${form.edit?'':pilihNomor('opname')}${F('Barang',sel('obarang',db.barang.map(b=>[b.id,b.nama]),id,'data-f="obarang"'))}${F('Cara',sel('mode',[['fisik','Isi hasil hitung fisik'],['tambah','Tambah stok'],['kurang','Kurangi stok']],mode,'data-f="mode"'))}${F('Tanggal',inp('tgl','date',hari))}${F(mode==='fisik'?'Stok fisik':'Jumlah',inp('ojml','number','','min="0"'))}${mode!=='kurang'?F('Modal per satuan (jika stok bertambah)',inp('oharga','number','','placeholder="harga beli terakhir"')):''}${F('Alasan',inp('ket','text','','placeholder="rusak, hilang, salah hitung"'))}</div><span class="mut">Stok di aplikasi sekarang: ${id?X.stok[id].qty+' '+satuan(id):'-'}</span><div><button class="p" data-act="opname">Simpan penyesuaian</button></div>`)
  +card('Riwayat penyesuaian',tabel(['Tanggal','No','Barang','>Selisih','>Stok sesudah','Alasan',''],rows))},
 'Barang & Harga'(){const b=brg(form.lihat)||db.barang[0];
- const rows=db.barang.map(x=>[esc(x.nama),x.satuan,rp(hargaTerakhir(db,'beli',x.id,'')),rp(hargaTerakhir(db,'jual',x.id,''))]);
+ const rows=db.barang.map(x=>[esc(x.nama),esc(x.kode||'-'),x.satuan,rp(hargaTerakhir(db,'beli',x.id,'')),rp(hargaTerakhir(db,'jual',x.id,''))]);
  const riw=b?db.harga.filter(h=>h.barang===b.id).sort(urutHarga).map(h=>[tglTeks(h.tgl),h.jenis,h.toko?esc(who(h.toko)):'Umum',rp(h.harga)]):[];
- return card('Daftar barang',tabel(['Barang','Satuan','>Harga beli','>Harga jual umum'],rows))
+ return card('Daftar barang',tabel(['Barang','Kode','Satuan','>Harga beli','>Harga jual umum'],rows)+(db.barang.some(b=>!b.kode)?'<div><button data-act="isiKode">Isi kode otomatis untuk barang yang belum punya</button></div>':''))
  +card('Ubah harga',`<div class="grid">${F('Barang',sel('lihat',db.barang.map(x=>[x.id,x.nama]),b?.id,'data-f="lihat"'))}${F('Jenis',sel('hjenis',[['jual','Harga jual'],['beli','Harga beli']]))}${F('Berlaku untuk',sel('htoko',[['','Semua (umum)'],...db.pelanggan.map(p=>[p.id,p.nama])]))}${F('Mulai tanggal',inp('htgl','date',hari))}${F('Harga baru',inp('hbaru','number'))}</div><span class="mut">Harga per toko hanya berlaku untuk harga jual. Harga lama tetap tersimpan.</span><div><button class="p" data-act="harga">Simpan harga</button></div>`)
  +card('Riwayat harga'+(b?' '+esc(b.nama):''),tabel(['Berlaku','Jenis','Untuk','>Harga'],riw))
- +card('Barang baru',`<div class="grid">${F('Nama',inp('bn','text'))}${F('Satuan',sel('bs',[['pcs','pcs'],['roll','roll']]))}${F('Harga beli',inp('bb','number'))}${F('Harga jual',inp('bj','number'))}${F('Batas stok menipis',inp('bm','number',10))}</div><div><button class="p" data-act="barang">Tambah barang</button></div>`)
+ +card('Barang baru',`<div class="grid">${F('Nama',inp('bn','text'))}${F('Kode',inp('bkode','text','','maxlength="20" placeholder="otomatis"'))}${F('Satuan',sel('bs',[['pcs','pcs'],['roll','roll']]))}${F('Harga beli',inp('bb','number'))}${F('Harga jual',inp('bj','number'))}${F('Batas stok menipis',inp('bm','number',10))}</div><div><button class="p" data-act="barang">Tambah barang</button></div>`)
  +card('Impor banyak dari Excel',`<span class="mut">Salin kolom Nama, Satuan, Harga beli, Harga jual dari Excel lalu tempel di sini.</span><textarea id="impor" rows="4"></textarea><div><button data-act="impor">Impor</button></div>`)},
 'Toko & Pemasok'(X){const t=(a,label)=>card(label,tabel(['Nama','Alamat','Telepon','>Tempo (hari)',a==='pelanggan'?'>Piutang':'>Utang','>Saldo retur'],db[a].map(p=>[esc(p.nama),esc(p.alamat||'-'),esc(p.telp||'-'),+p.top||'-',rp(Object.values(X.inv).filter(v=>v.t.pihak===p.id).reduce((s,v)=>s+v.sisa,0)),rp(X.kredit[p.id]||0)])));
  return t('pelanggan','Data toko')+t('pemasok','Pemasok')+card('Tambah data',`<div class="grid">${F('Jenis',sel('pj',[['pelanggan','Toko'],['pemasok','Pemasok']]))}${F('Nama',inp('pn','text'))}${F('Alamat',inp('pa','text'))}${F('Telepon',inp('pt','tel'))}${F('Jatuh tempo (hari)',inp('ptop','number','','min="0" max="365" placeholder="0 = cash"'))}</div><div><button class="p" data-act="pihak">Tambah</button></div>`)+card('Atur jatuh tempo',(()=>{const semua=[...db.pelanggan.map(p=>['pelanggan:'+p.id,'Toko · '+p.nama,p]),...db.pemasok.map(p=>['pemasok:'+p.id,'Pemasok · '+p.nama,p])],pl=semua.find(x=>x[0]===form.tsiapa)||semua[0];return `<div class="grid">${F('Nama',sel('tsiapa',semua.map(x=>[x[0],x[1]]),pl?.[0],'data-f="tsiapa"'))}${F('Jatuh tempo (hari)',inp('thari','number',pl?.[2].top||0,'min="0" max="365"'))}</div><span class="mut">Faktur baru untuk nama ini otomatis bertempo sekian hari. Faktur lama tidak berubah.</span><div><button class="p" data-act="tempo">Simpan jatuh tempo</button></div>`})())},
@@ -301,7 +302,9 @@ document.addEventListener('change',e=>{if(!db)return;const t=e.target,{f,k,i,g}=
  // tunda render supaya klik tombol berikutnya tidak hilang
  setTimeout(()=>{const a=document.activeElement?.id;render();if(a)$('#'+a)?.focus()},150)});
 const seqHarga=()=>Math.max(0,...db.harga.map(h=>h.seq))+1;
-function tambahBarang(nama,sat,beli,jualH,min){const id='b'+Date.now()+Math.random().toString(36).slice(2,6);db.barang.push({id,nama,satuan:sat,min});
+const kodeBaru=()=>String(Math.max(100000,...db.barang.map(b=>/^\d{1,12}$/.test(b.kode||'')?+b.kode:0))+1);
+const kodeDipakai=(k,kecuali)=>!!k&&db.barang.some(b=>b.id!==kecuali&&(b.kode||'').toLowerCase()===k.toLowerCase());
+function tambahBarang(nama,sat,beli,jualH,min,kode){const id='b'+Date.now()+Math.random().toString(36).slice(2,6);db.barang.push({id,nama,satuan:sat,min,kode:kode||kodeBaru()});
  [['beli',beli],['jual',jualH]].forEach(([jenis,harga])=>db.harga.push({barang:id,jenis,toko:'',tgl:hari,harga,seq:seqHarga()}))}
 function salin(s){const gagal=()=>{pesan='Tidak bisa menyalin otomatis. Blok teksnya lalu salin manual.';render()};try{navigator.clipboard.writeText(s).then(()=>{pesan='Tersimpan di clipboard.';render()},gagal)}catch(e){gagal()}}
 const act={
@@ -372,6 +375,7 @@ const act={
  salinCetak(){salin($('#hasilCetak').textContent)},
  impor2(){imporSemua()},
  huruf(){besar=!besar;try{localStorage.setItem('huruf',besar?'1':'0')}catch(e){}render()},
+ isiKode(){ubah(()=>db.barang.forEach(b=>{if(!b.kode)b.kode=kodeBaru()}),'Tersimpan.')},
  tambahBaris(){form.items.push({});render()},hapusBaris(n){form.items.splice(n,1);if(!form.items.length)form.items=[{}];render()},
  simpanFaktur(){const jual=page==='Penjualan';const items=form.items.filter(i=>i.id).map(i=>({id:i.id,qty:Math.round(+i.qty||0),harga:Math.round(+i.harga||0)}));
   if(!perlu(items.length&&items.every(i=>i.qty>0&&i.harga>0),'Pilih barang, lalu isi jumlah dan harganya.'))return;if(!perlu(form.pihak,'Tambahkan dulu nama di menu Toko & Pemasok.'))return;
@@ -394,7 +398,7 @@ const act={
  uang(){const j=val('jenis'),a=val('akun');if(!perlu(num('jml')>0,'Isi jumlah uangnya.'))return;if(j==='transfer'&&!perlu(val('ke')!==a,'Akun tujuan harus beda dengan akun asal.'))return;catat({jenis:j,tgl:val('tgl'),jml:num('jml'),akun:a,...(j==='transfer'?{ke:val('ke')}:{}),ket:val('ket'),biaya:j==='biaya'?(/^\d+$/.test(val('biaya'))?+val('biaya'):val('biaya')):0})},
  bayar(){if(!perlu(num('jml')>0,'Isi jumlah pembayaran.'))return;const ref=val('ref');if(!perlu(ref,'Pilih fakturnya dulu.'))return;const jual=hitung(db).inv[ref].t.jenis==='jual';catat({jenis:'bayar',bt:jual,ref,tgl:val('tgl'),jml:num('jml'),akun:val('akun')})},
  harga(){const n=num('hbaru'),jenis=val('hjenis'),id=val('lihat');if(!perlu(n>0&&val('htgl'),'Isi harga baru dan tanggalnya.'))return;ubah(()=>db.harga.push({barang:id,jenis,toko:jenis==='jual'?val('htoko'):'',tgl:val('htgl'),harga:n,seq:seqHarga()}),'Tersimpan.')},
- barang(){if(!perlu(val('bn').trim()&&num('bj')>0&&num('bb')>0,'Isi nama, harga beli, dan harga jual.'))return;ubah(()=>tambahBarang(val('bn').trim(),val('bs'),num('bb'),num('bj'),num('bm')),'Tersimpan.')},
+ barang(){if(!perlu(val('bn').trim()&&num('bj')>0&&num('bb')>0,'Isi nama, harga beli, dan harga jual.'))return;const kode=val('bkode').trim();if(!perlu(!kodeDipakai(kode),'Kode '+kode+' sudah dipakai barang lain.'))return;ubah(()=>tambahBarang(val('bn').trim(),val('bs'),num('bb'),num('bj'),num('bm'),kode),'Tersimpan.')},
  impor(){const angka=s=>+String(s||'').replace(/\D/g,''),rows=val('impor').split('\n').map(r=>r.split('\t').map(x=>x.trim())).filter(r=>r[0]);
   if(!perlu(rows.length&&rows.every(r=>angka(r[2])&&angka(r[3])),'Tiap baris harus berisi Nama, Satuan, Harga beli, Harga jual yang dipisah tab.'))return;ubah(()=>rows.forEach(r=>tambahBarang(r[0],r[1]||'pcs',angka(r[2]),angka(r[3]),10)),'Tersimpan. '+rows.length+' barang ditambahkan.')},
  pihak(){if(!perlu(val('pn').trim(),'Isi namanya.'))return;ubah(()=>db[val('pj')].push({id:'x'+Date.now(),nama:val('pn').trim(),alamat:val('pa').trim(),telp:val('pt').trim(),top:Math.max(0,Math.min(365,num('ptop')))}),'Tersimpan.')},
@@ -440,10 +444,10 @@ const kartuContoh=()=>card('Data contoh untuk uji coba',masihKosong()?`<span cla
  :'<span class="mut">Hanya bisa diisi di perusahaan yang masih kosong. Untuk mencoba: Keamanan → Ganti perusahaan → buat perusahaan baru.</span>');
 
 /* ---- impor file Excel/CSV ---- */
-const FIELD={barang:['Nama barang','namabarang namaproduk namabarangjasa barang produk deskripsibarang keteranganbarang'],satuan:['Satuan','satuan unit'],stok:['Stok','stok saldostok jumlahstok kuantitas qty'],beli:['Harga beli','hargabeli hargapokok hargamodal biayasatuan'],jual:['Harga jual','hargajual hargajualdefault hargasatuan harga'],
+const FIELD={kode:['Kode barang','kodebarang kode kodeproduk sku nobarang'],barang:['Nama barang','namabarang namaproduk namabarangjasa barang produk deskripsibarang keteranganbarang'],satuan:['Satuan','satuan unit'],stok:['Stok','stok saldostok jumlahstok kuantitas qty'],beli:['Harga beli','hargabeli hargapokok hargamodal biayasatuan'],jual:['Harga jual','hargajual hargajualdefault hargasatuan harga'],
  toko:['Nama toko','namapelanggan pelanggan namatoko namacustomer customer'],pemasok:['Nama pemasok','namapemasok pemasok namavendor vendor supplier'],alamat:['Alamat','alamat alamatpenagihan'],telp:['Telepon','telepon notelp nohp handphone hp telp'],
  no:['No faktur','nofaktur nomorfaktur noinvoice nomor no'],tgl:['Tanggal','tanggal tgl tglfaktur tanggalfaktur'],tempo:['Jatuh tempo','jatuhtempo tgljatuhtempo tanggaljatuhtempo'],sisa:['Sisa tagihan','sisapiutang sisautang sisatagihan sisa terutang saldo piutang utang'],qty:['Jumlah','kuantitas qty jumlah jml'],total:['Total','total totalharga nilai subtotal']};
-const TIPE={barang:['Barang + stok awal',['barang','satuan','stok','beli','jual'],['barang']],toko:['Data toko',['toko','alamat','telp'],['toko']],pemasok:['Data pemasok',['pemasok','alamat','telp'],['pemasok']],
+const TIPE={barang:['Barang + stok awal',['barang','kode','satuan','stok','beli','jual'],['barang']],toko:['Data toko',['toko','alamat','telp'],['toko']],pemasok:['Data pemasok',['pemasok','alamat','telp'],['pemasok']],
  piutang:['Piutang belum lunas',['no','toko','tgl','tempo','sisa'],['toko','sisa']],utang:['Utang belum lunas',['no','pemasok','tgl','tempo','sisa'],['pemasok','sisa']],jual:['Riwayat penjualan (arsip)',['tgl','no','toko','barang','qty','jual','total'],['tgl','toko','barang','qty']],lewati:['Jangan diimpor',[],[]]};
 const URUT=['barang','toko','pemasok','piutang','utang','jual','lewati'];
 const bersih=s=>String(s??'').toLowerCase().replace(/[^a-z]/g,'');
@@ -475,7 +479,7 @@ function imporSemua(){const pakai=sheets.filter(s=>s.tipe!=='lewati').sort((a,b)
   const trx=(jenis,tgl,no,o)=>{seq++;db.trx.push({id:'t'+seq,seq,jenis,tgl,no,akun:'kas',...o})};
   const lama=new Set(db.arsip.map(a=>[a.tgl,a.no,a.toko,a.barang,a.qty,a.total].join('|')));
   for(const s of pakai)for(const r of s.rows){const v=f=>String(ambil(s,r,f)??'').trim();
-   if(s.tipe==='barang'){const nama=v('barang');if(!nama||/^total/i.test(nama))continue;if(cari(db.barang,nama)){lewat[0]++;continue}const b={id:uid('b'),nama,satuan:v('satuan').toLowerCase()||'pcs',min:10};db.barang.push(b);hit.barang++;
+   if(s.tipe==='barang'){const nama=v('barang');if(!nama||/^total/i.test(nama))continue;if(cari(db.barang,nama)){lewat[0]++;continue}const kd=v('kode').slice(0,20),b={id:uid('b'),nama,satuan:v('satuan').toLowerCase()||'pcs',min:10,kode:kd&&!kodeDipakai(kd)?kd:kodeBaru()};db.barang.push(b);hit.barang++;
     const beli=angka(ambil(s,r,'beli')),stok=angka(ambil(s,r,'stok'));harga(b.id,'beli','',hari,beli);harga(b.id,'jual','',hari,angka(ambil(s,r,'jual')));if(stok>0)trx('awalstok',tglAwal,'AWAL',{barang:b.id,qty:stok,harga:beli});}
    else if(s.tipe==='toko'||s.tipe==='pemasok'){const nama=v(s.tipe),a=s.tipe==='toko'?db.pelanggan:db.pemasok;if(nama&&!/^total/i.test(nama))pihak(a,nama,{alamat:v('alamat'),telp:v('telp')});}
    else if(s.tipe==='piutang'||s.tipe==='utang'){const jual=s.tipe==='piutang',nama=v(jual?'toko':'pemasok'),sisa=angka(ambil(s,r,'sisa'));if(!nama||sisa<=0)continue;const p=pihak(jual?db.pelanggan:db.pemasok,nama),no=v('no')||(jual?'PIUTANG-':'UTANG-')+(++n);
@@ -526,7 +530,7 @@ document.addEventListener('change',e=>{const k=e.target.dataset.of;if(k){OF[k]=e
 const selExcel=(t,angka)=>angka&&/^-?\s*(Rp)?\s*-?\d{1,3}(\.\d{3})*$/.test(t)?Number(t.replace(/[^\d-]/g,'')):t;
 function semuaData(){const X=hitung(db),nm=(a,id)=>(a.find(x=>x.id===id)||{}).nama||'',siapa=t=>nm(db.pelanggan,t.pihak)||nm(db.pemasok,t.pihak);
  const orang=a=>[['Nama','Alamat','Telepon'],...a.map(x=>[x.nama,x.alamat||'',x.telp||''])];
- return [['Barang',[['Nama','Satuan','Stok','Nilai stok','Stok minimum'],...db.barang.map(b=>[b.nama,b.satuan,X.stok[b.id].qty,X.stok[b.id].nilai,b.min])]],
+ return [['Barang',[['Nama','Kode','Satuan','Stok','Nilai stok','Stok minimum'],...db.barang.map(b=>[b.nama,b.kode||'',b.satuan,X.stok[b.id].qty,X.stok[b.id].nilai,b.min])]],
  ['Toko',orang(db.pelanggan)],['Pemasok',orang(db.pemasok)],
  ['Transaksi',[['Tanggal','Jenis','No','Toko/Pemasok','Barang','Jumlah','Harga','Total','Nilai (retur/bayar/biaya)','Keterangan','Retur barang baik','Retur barang rusak'],
   ...X.list.flatMap(t=>(t.items&&t.items.length?t.items:[null]).map(i=>[t.tgl,t.jenis,t.no||'',siapa(t),i?nm(db.barang,i.id):t.barang?nm(db.barang,t.barang):'',i?i.qty:t.qty??t.selisih??'',i?i.harga??'':t.harga??'',i&&i.harga!=null?i.qty*i.harga:'',i?'':t.jml??'',t.ket||'',t.baik??'',t.rusak??'']))]],
