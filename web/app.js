@@ -228,7 +228,7 @@ const view={
 };
 function render(){if(!db)return;if(page!=='Keamanan')kodeLihat='';const keep={},baruSaja=segar;segar=false;document.querySelectorAll('#main input,#main select').forEach(e=>{if(!baruSaja&&e.id&&!e.dataset.cb&&e.type!=='file'&&e.type!=='checkbox'&&!e.dataset.p&&!e.dataset.f2&&!e.dataset.f&&!e.dataset.k&&!e.dataset.g)keep[e.id]=e.value});
  document.body.classList.toggle('besar',besar);
- $('#nav').innerHTML='<b>EverFlow</b><span class="usaha">'+esc(brankas.usaha)+'</span>'+GRUP.map(([g,a])=>(g?`<small>${g}</small>`:'')+a.map(tombolMenu).join('')).join('');
+ $('#nav').innerHTML='<b>Ever-Flow</b><span class="usaha">'+esc(brankas.usaha)+'</span>'+GRUP.map(([g,a])=>(g?`<small>${g}</small>`:'')+a.map(tombolMenu).join('')).join('');
  const bawah=['Ringkasan','Penjualan','Pembelian','Piutang','Menu'];$('#bar').innerHTML=bawah.map(p=>`<button data-page="${p}" class="${p===page||(p==='Menu'&&!bawah.includes(page))?'on':''}">${ikon(p)}${p==='Ringkasan'?'Beranda':p==='Penjualan'?'Jual':p==='Pembelian'?'Beli':p}</button>`).join('');
  $('#main').innerHTML=`<header><span class="ik">${ikon(ICON[page]?page:'Menu')}</span><div class="jd"><h1>${nm[page]||page}</h1><p class="mut">${new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><div class="row">${TIPS[page]?`<button data-act="bantu" aria-pressed="${bantu}">Cara pakai</button>`:''}${['Menu','Panduan','Impor Data','Keamanan'].includes(page)?'':`<button class="cetak" data-act="bukaCetak">${ikon('Cetak')}Cetak / Ekspor</button>`}<button data-k="kunci">${ikon('Keamanan')}Kunci</button></div></header>${gagalSimpan?'<div class="msg bad" role="alert">Perubahan terakhir belum tersimpan di server.</div>':''}${pesan?`<div class="msg ${pesan.startsWith('Tersimpan')?'':'bad'}" role="status">${esc(pesan)}</div>`:''}`+(form.edit?`<div class="msg ubah"><span>Sedang mengubah <b>${esc((db.trx.find(t=>t.id===form.edit)||{}).no||'')}</b></span><button data-act="batalEdit">Batal ubah</button></div>`:'')+(P?panelCetak():'')+tips(page)+(page==='Keamanan'?viewKeamanan():view[page](hitung(db)));
  if(P)isiPratinjau();
@@ -435,7 +435,7 @@ const perluData=async q=>{const{data,error}=await q;if(error)throw error;return 
 
 function layar(judul,isi,galat){db=null;document.body.classList.add('terkunci');['#nav','#main','#bar','#printArea'].forEach(s=>$(s).innerHTML='');
  const k=$('#kunci');k.hidden=false;
- k.innerHTML=`<div class="pintu"><b>EverFlow</b><h2>${judul}</h2>${galat?`<div class="msg bad" role="alert">${esc(galat)}</div>`:''}${isi}</div>`;
+ k.innerHTML=`<div class="pintu"><b>Ever-Flow</b><h2>${judul}</h2>${galat?`<div class="msg bad" role="alert">${esc(galat)}</div>`:''}${isi}</div>`;
  const i=k.querySelector('input');if(i)i.focus()}
 const isian=(id,l,t,extra='')=>`<label>${l}<input id="${id}" type="${t}" ${extra}></label>`;
 const tombol=(k,l)=>`<button class="p" data-k="${k}">${l}</button>`,link=(k,l)=>`<button data-k="${k}">${l}</button>`;

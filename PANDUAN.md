@@ -1,4 +1,4 @@
-# EverFlow online: cara memasang
+# Ever-Flow online: cara memasang
 
 Pakai data contoh dulu. Jangan masukkan data asli ortu sebelum semua langkah selesai.
 Nama menu di dashboard bisa sedikit berbeda.

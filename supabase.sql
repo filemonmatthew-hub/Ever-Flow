@@ -1,4 +1,4 @@
--- EverFlow: lapis 1 akun pengguna (email + kata sandi), lapis 2 perusahaan (kata sandi sendiri).
+-- Ever-Flow: lapis 1 akun pengguna (email + kata sandi), lapis 2 perusahaan (kata sandi sendiri).
 create schema if not exists private;
 create extension if not exists pgcrypto with schema extensions;
 
