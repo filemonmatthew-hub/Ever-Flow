@@ -6,7 +6,8 @@ function daftarAkun(db){const d={...AKUN};(db.akun||[]).forEach(a=>d[a.kode]=[a.
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 // Diskon bertingkat ditulis "10+5+5": tiap angka memotong sisa harga sesudah diskon sebelumnya.
 const faktorDiskon=d=>String(d||'').split('+').reduce((f,x)=>{const n=parseFloat(x.replace(',','.'));return n>0&&n<100?f*(1-n/100):f},1);
-const nilaiBaris=i=>Math.round((+i.qty||0)*(+i.harga||0)*faktorDiskon(i.diskon));
+// toFixed: tanpa ini 978.763,5 terbaca 978.763,4999 dan dibulatkan ke bawah.
+const nilaiBaris=i=>Math.round(+((+i.qty||0)*(+i.harga||0)*faktorDiskon(i.diskon)).toFixed(6));
 // Semua angka dihitung ulang dari daftar transaksi, urut tanggal lalu urutan input.
 function hitung(db,sampai){
  const modalAkhir={},stok={},inv={},jurnal=[],kartu=[],saldo={},kredit={},retur={};
@@ -472,7 +473,7 @@ const view={
  if(lap==='Laba rugi')h=tabel(['Pos','>Jumlah'],[['Penjualan',rp(lr.jual)],['Retur penjualan',rp(-lr.retur)],['Harga pokok penjualan (setelah retur beli)',rp(-lr.hpp)],tot(['Laba kotor',rp(lr.kotor)]),...lr.biaya.map(b=>[b[0],rp(-b[1])]),tot(['Laba bersih',rp(lr.bersih)])]);
  if(lap==='Neraca'){const laba=labaRugi(X.jurnal,'0',sampai,AK).bersih,grp=(t,s)=>keys.filter(k=>AK[k][1]===t).map(k=>[AK[k][0],bal[k]*s]);const A=grp('A',1),L=grp('L',-1),E=[...grp('E',-1),['Laba berjalan',laba]],S=a=>a.reduce((s,x)=>s+x[1],0),m=a=>a.map(x=>[x[0],rp(x[1])]);
   h=tabel(['Aset','>Jumlah'],[...m(A),tot(['Total aset',rp(S(A))])])+tabel(['Utang dan modal','>Jumlah'],[...m(L),...m(E),tot(['Total utang + modal',rp(S(L)+S(E))])]);}
- if(lap==='Arus kas'){const g={};let awal=0,akhir=0;const tunai=new Set(['1101','1102',...akunKu().filter(a=>a.tipe==='Kas & Bank').map(a=>a.kode)]);X.jurnal.forEach(j=>{const n=j.rows.filter(r=>tunai.has(String(r[0]))).reduce((s,r)=>s+r[1]-r[2],0);akhir+=n;if(j.tgl<dari)awal+=n;else if(n){const k=j.ket.startsWith('Pelunasan')?(n>0?'Terima piutang':'Bayar utang'):j.ket.replace(/ (PJ|PB)-\d+/,'');g[k]=(g[k]||0)+n}});
+ if(lap==='Arus kas'){const g={};let awal=0,akhir=0;const tunai=new Set(['1101','1102',...akunKu().filter(a=>a.tipe==='Kas & Bank').map(a=>a.kode)]);X.jurnal.forEach(j=>{const n=j.rows.filter(r=>tunai.has(String(r[0]))).reduce((s,r)=>s+r[1]-r[2],0);akhir+=n;if(j.tgl<dari)awal+=n;else if(n){const k=j.ket.startsWith('Pelunasan')&&j.rows.some(r=>r[0]===1103||r[0]===2101)?(n>0?'Terima piutang':'Bayar utang'):j.ket.replace(/ (PJ|PB)-\d+/,'');g[k]=(g[k]||0)+n}});
   h=tabel(['Arus kas dan bank','>Jumlah'],[tot(['Saldo awal',rp(awal)]),...Object.entries(g).map(([k,v])=>[esc(k),rp(v)]),tot(['Saldo akhir',rp(akhir)])]);}
  if(lap==='Jurnal')h=tabel(['Tanggal','No','Akun','>Debit','>Kredit'],J.flatMap(j=>j.rows.map(r=>[j.tgl,j.no,AK[r[0]][0],r[1]?rp(r[1]):'',r[2]?rp(r[2]):''])));
  if(lap==='Buku besar'){const k=form.bb||'1101';let s=0;X.jurnal.filter(j=>j.tgl<dari).forEach(j=>j.rows.forEach(r=>{if(r[0]==k)s+=r[1]-r[2]}));const sign='LER'.includes(AK[k][1])?-1:1,rows=[tot(['','','Saldo awal','','',rp(s*sign)])];J.forEach(j=>j.rows.forEach(r=>{if(r[0]==k){s+=r[1]-r[2];rows.push([j.tgl,j.no,esc(j.ket),r[1]?rp(r[1]):'',r[2]?rp(r[2]):'',rp(s*sign)])}}));
@@ -610,6 +611,8 @@ const act={
   const pihak=form.pihak;if(catat(isi)){form={items:[{}],pihak};segar=true;render()}},
  pakai(){if(!perlu(num('pjml')>0,'Isi jumlah saldo yang dipakai.'))return;catat({jenis:'pakai',tgl:val('tgl'),ref:val('pref'),jml:num('pjml')})},
  opname(){const mode=val('mode'),n=num('ojml');if(!perlu(val('ojml')!==''&&(mode==='fisik'?n>=0:n>0),'Isi jumlahnya.'))return;
+  const naik=mode==='tambah'||(mode==='fisik'&&n>hitung(db,val('tgl')).stok[val('obarang')].qty);
+  if(naik&&!perlu(num('oharga')>0||hargaTerakhir(db,'beli',val('obarang'),'',val('tgl'))>0,'Isi modal per satuan, karena harga beli barang ini belum ada pada tanggal itu.'))return;
   catat({jenis:'opname',tgl:val('tgl'),barang:val('obarang'),ket:val('ket'),harga:mode==='kurang'?0:num('oharga'),...(mode==='fisik'?{fisik:n}:{selisih:mode==='tambah'?n:-n})})},
  uang(){const j=val('jenis'),a=val('akun');if(!perlu(num('jml')>0,'Isi jumlah uangnya.'))return;if(j==='transfer'&&!perlu(val('ke')!==a,'Akun tujuan harus beda dengan akun asal.'))return;
   let biaya=0,pra;if(j==='biaya'){const v=val('biaya');if(!perlu(v,'Pilih atau ketik kategori biayanya.'))return;
@@ -691,7 +694,7 @@ const kurang=sh=>TIPE[sh.tipe][2].filter(f=>!(sh.peta[f]>=0)).map(f=>FIELD[f][0]
 function imporSemua(){const pakai=sheets.filter(s=>s.tipe!=='lewati').sort((a,b)=>URUT.indexOf(a.tipe)-URUT.indexOf(b.tipe));
  if(!perlu(pakai.length,'Tidak ada lembar yang dipilih untuk diimpor.'))return;const k=pakai.find(s=>kurang(s).length);
  if(k&&!perlu(false,`Pilih dulu kolom ${kurang(k).join(', ')} untuk ${k.nama}.`))return;
- const hit={barang:0,toko:0,pemasok:0,piutang:0,utang:0,jual:0},lewat=[0];
+ const hit={barang:0,toko:0,pemasok:0,piutang:0,utang:0,jual:0},lewat=[0],tanpaModal=[];
  const ok=ubah(()=>{if(db.contoh&&ganti){db={barang:[],harga:[],pelanggan:[],pemasok:[],trx:[],arsip:[],akun:db.akun||[],nomor:db.nomor||[]}}db.arsip=db.arsip||[];
   let n=0;const uid=p=>p+Date.now().toString(36)+(n++);let seq=Math.max(0,...db.trx.map(t=>t.seq),...db.harga.map(h=>h.seq));
   const cari=(a,nama)=>a.find(x=>x.nama.toLowerCase()===nama.toLowerCase());
@@ -701,7 +704,7 @@ function imporSemua(){const pakai=sheets.filter(s=>s.tipe!=='lewati').sort((a,b)
   const lama=new Set(db.arsip.map(a=>[a.tgl,a.no,a.toko,a.barang,a.qty,a.total].join('|')));
   for(const s of pakai)for(const r of s.rows){const v=f=>String(ambil(s,r,f)??'').trim();
    if(s.tipe==='barang'){const nama=v('barang');if(!nama||/^total/i.test(nama))continue;if(cari(db.barang,nama)){lewat[0]++;continue}const kd=v('kode').slice(0,20),b={id:uid('b'),nama,satuan:v('satuan').toLowerCase()||'pcs',min:10,kode:kd&&!kodeDipakai(kd)?kd:kodeBaru()};db.barang.push(b);hit.barang++;
-    const beli=angka(ambil(s,r,'beli')),stok=angka(ambil(s,r,'stok'));harga(b.id,'beli','',hari,beli);harga(b.id,'jual','',hari,angka(ambil(s,r,'jual')));if(stok>0)trx('awalstok',tglAwal,'AWAL',{barang:b.id,qty:stok,harga:beli});}
+    const beli=angka(ambil(s,r,'beli')),stok=angka(ambil(s,r,'stok'));harga(b.id,'beli','',hari,beli);harga(b.id,'jual','',hari,angka(ambil(s,r,'jual')));if(stok>0&&!beli)tanpaModal.push(nama);if(stok>0)trx('awalstok',tglAwal,'AWAL',{barang:b.id,qty:stok,harga:beli});}
    else if(s.tipe==='toko'||s.tipe==='pemasok'){const nama=v(s.tipe),a=s.tipe==='toko'?db.pelanggan:db.pemasok;if(nama&&!/^total/i.test(nama))pihak(a,nama,{alamat:v('alamat'),telp:v('telp')});}
    else if(s.tipe==='piutang'||s.tipe==='utang'){const jual=s.tipe==='piutang',nama=v(jual?'toko':'pemasok'),sisa=angka(ambil(s,r,'sisa'));if(!nama||sisa<=0)continue;const p=pihak(jual?db.pelanggan:db.pemasok,nama),no=v('no')||(jual?'PIUTANG-':'UTANG-')+(++n);
     if(db.trx.some(t=>t.jenis==='awalfaktur'&&t.no===no&&t.pihak===p.id)){lewat[0]++;continue}trx('awalfaktur',tglAwal,no,{arah:jual?'jual':'beli',pihak:p.id,asli:tanggal(ambil(s,r,'tgl')),tempo:tanggal(ambil(s,r,'tempo')),sisa});hit[s.tipe]++;}
@@ -710,7 +713,7 @@ function imporSemua(){const pakai=sheets.filter(s=>s.tipe!=='lewati').sort((a,b)
     const p=pihak(db.pelanggan,toko),b=cari(db.barang,barang);if(b)harga(b.id,'jual',p.id,tgl,h||Math.round(total/qty));}}
   if(!Object.values(hit).some(x=>x))throw Error('Tidak ada data baru yang terbaca. Cek pilihan jenis dan kolomnya.');
  },'Tersimpan.');
- if(ok){hasil=`Masuk: ${hit.barang} barang, ${hit.toko} toko, ${hit.pemasok} pemasok, ${hit.piutang} faktur piutang, ${hit.utang} faktur utang, ${hit.jual} baris riwayat penjualan. Dilewati (dobel atau tidak lengkap): ${lewat[0]}.`;sheets=[];render()}}
+ if(ok){hasil=`Masuk: ${hit.barang} barang, ${hit.toko} toko, ${hit.pemasok} pemasok, ${hit.piutang} faktur piutang, ${hit.utang} faktur utang, ${hit.jual} baris riwayat penjualan. Dilewati (dobel atau tidak lengkap): ${lewat[0]}.`+(tanpaModal.length?` PERHATIAN: ${tanpaModal.length} barang punya stok tapi harga belinya kosong (${tanpaModal.slice(0,5).join(', ')}${tanpaModal.length>5?', dan lainnya':''}). Modalnya dihitung Rp0, jadi labanya akan terlalu besar. Lengkapi harga beli di filenya, lalu impor ulang ke perusahaan yang masih kosong.`:'');sheets=[];render()}}
 function halImpor(){const form=card('1. Pilih file Excel atau CSV',`<input id="file" type="file" accept=".xlsx,.xls,.csv" multiple><span class="mut">Boleh pilih beberapa file sekaligus. File dibaca di perangkat ini, tidak dikirim ke mana pun.</span>`);
  const daftar=sheets.map((s,i)=>card(esc(s.nama),`<div class="grid">${F('Isi lembar ini',sel('tp'+i,Object.entries(TIPE).map(([k,t])=>[k,t[0]]),s.tipe,`data-sh="${i}" data-f2="tipe"`))}${TIPE[s.tipe][1].map(f=>F(FIELD[f][0],sel('k'+i+f,[[-1,'(tidak ada)'],...s.head.map((h,j)=>[j,h])],s.peta[f],`data-sh="${i}" data-f2="${f}"`))).join('')}</div>${kurang(s).length?`<span class="bad">Belum dipilih: ${kurang(s).join(', ')}</span>`:''}${s.tipe==='lewati'?'':`<span class="mut">${s.rows.length} baris. Contoh 3 baris pertama:</span>`+tabel(TIPE[s.tipe][1].map(f=>FIELD[f][0]),s.rows.slice(0,3).map(r=>TIPE[s.tipe][1].map(f=>esc(ambil(s,r,f)??''))))}`)).join('');
  const tombol=sheets.length?card('2. Periksa lalu masukkan',`<div class="grid">${F('Tanggal mulai pakai (saldo awal)',inp('tglawal','date',tglAwal,'data-f2="tglawal"'))}</div>${db.contoh?`<label class="cek"><input type="checkbox" data-f2="ganti" ${ganti?'checked':''}> Hapus data contoh dulu</label>`:''}<div><button class="p" data-act="impor2">Masukkan semua data</button></div>`):'';

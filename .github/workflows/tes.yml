@@ -1,0 +1,21 @@
+name: Tes
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  tes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Hitungan
+        run: node tests/hitungan.test.mjs 2000
+      - name: Hak akses
+        run: |
+          npm install --no-save @electric-sql/pglite
+          node tests/penguatan.test.mjs
+          node tests/rls.test.mjs
+      - name: Berkas web sama dengan sumbernya
+        run: python3 build.py && git diff --exit-code

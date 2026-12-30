@@ -6,7 +6,8 @@ function daftarAkun(db){const d={...AKUN};(db.akun||[]).forEach(a=>d[a.kode]=[a.
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 // Diskon bertingkat ditulis "10+5+5": tiap angka memotong sisa harga sesudah diskon sebelumnya.
 const faktorDiskon=d=>String(d||'').split('+').reduce((f,x)=>{const n=parseFloat(x.replace(',','.'));return n>0&&n<100?f*(1-n/100):f},1);
-const nilaiBaris=i=>Math.round((+i.qty||0)*(+i.harga||0)*faktorDiskon(i.diskon));
+// toFixed: tanpa ini 978.763,5 terbaca 978.763,4999 dan dibulatkan ke bawah.
+const nilaiBaris=i=>Math.round(+((+i.qty||0)*(+i.harga||0)*faktorDiskon(i.diskon)).toFixed(6));
 // Semua angka dihitung ulang dari daftar transaksi, urut tanggal lalu urutan input.
 function hitung(db,sampai){
  const modalAkhir={},stok={},inv={},jurnal=[],kartu=[],saldo={},kredit={},retur={};

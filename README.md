@@ -39,6 +39,12 @@ Ubah file di `src/`, jangan `web/app.js` atau `web/index.html` langsung.
 
 Di Vercel, sambungkan repo ini dan set **Root Directory** ke `web`.
 
+## Tes hitungan
+
+    node tests/hitungan.test.mjs
+
+Memeriksa FIFO, laba rugi, neraca, piutang, utang, kas, dan angka di layar laporan. Selain contoh yang dihitung manual, ratusan pembukuan acak dicocokkan dengan perhitungan kedua yang ditulis terpisah. Semua tes juga jalan otomatis di GitHub setiap push.
+
 ## Tes aturan akses
 
     npm install --no-save @electric-sql/pglite
