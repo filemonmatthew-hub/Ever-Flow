@@ -9,7 +9,9 @@ assert 'xlsx' not in head
 head=head.replace('@page{margin:6mm}','#robot{position:fixed;inset:auto 0 24px;display:grid;place-items:center;z-index:99}.qr{width:200px;max-width:100%;justify-self:center;background:#fff;padding:8px}\n@page{margin:6mm}',1)
 ui=ui.replace('Penyimpanan browser penuh atau diblokir. Data hilang kalau halaman ditutup.','Perubahan terakhir belum tersimpan di server.')
 scripts=''.join(f'<script src="{s}"></script>' for s in ['vendor/xlsx.full.min.js','vendor/supabase.js','config.js','app.js'])
-open('web/index.html','w',encoding='utf-8',newline='\n').write('<!DOCTYPE html>\n<html lang="id">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Ever-Flow</title>\n<style>body{margin:0}[hidden]{display:none!important}</style>\n'+head+scripts+'\n</body></html>\n')
+# supaya bisa dipasang ke layar utama HP dan laptop (demo sengaja tidak ikut)
+pasang='<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/ikon/apple-touch-icon.png">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="Ever-Flow">\n<meta name="theme-color" content="#16243b">\n'
+open('web/index.html','w',encoding='utf-8',newline='\n').write('<!DOCTYPE html>\n<html lang="id">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Ever-Flow</title>\n'+pasang+'<style>body{margin:0}[hidden]{display:none!important}</style>\n'+head+scripts+'\n</body></html>\n')
 open('web/app.js','w',encoding='utf-8',newline='\n').write(eng+'\n'+ui+'\n'+detail+'\n'+on)
 
 # mode demo: tanpa Supabase dan tanpa config, sambungan keluar diblokir lewat CSP halaman
