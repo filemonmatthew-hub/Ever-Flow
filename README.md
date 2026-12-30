@@ -49,5 +49,5 @@ Di Vercel, sambungkan repo ini dan set **Root Directory** ke `web`.
 `web/config.js` hanya berisi URL project dan *publishable key*, yang memang boleh terlihat di browser. Jangan pernah menaruh `service_role`, secret key, App password, atau Client Secret di repo ini.
 
 ## Yang belum
-- Cek "bukan robot" (Turnstile) dan tombol lupa kata sandi.
+- Kunci Cloudflare Turnstile untuk cek anti-robot. Kodenya sudah siap, caranya di `PANDUAN.md`.
 - Uji impor dengan file asli dari aplikasi lama dan uji cetak di Epson LX-300.

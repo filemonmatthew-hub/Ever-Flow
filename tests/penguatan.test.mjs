@@ -38,4 +38,17 @@ await admin(`update private.sesi set mulai=now()-interval '11 hours 50 minutes' 
 await admin(`update private.sesi set sampai=now()-interval '1 second' where email=$1`,[B]);await sebagai(B);assert.equal(await satu('select perpanjang_sesi()'),false);assert.equal(await jumlah(),0);
 await sebagai(B,'aal1','anon');await tolak('select perpanjang_sesi()',[],/permission denied/);await tolak('select atur_peran($1,$2,false)',[u,B],/permission denied/);
 await sebagai(B);await tolak('select private.boleh_ubah($1)',[u],/permission denied/);await tolak('select private.email()',[],/permission denied/);
+// lupa kata sandi perusahaan: hanya pemilik, dan hanya dengan bukti email yang masih baru
+await admin(`delete from auth.mfa_factors`);
+const lewat=async(email,method,menit=0)=>{await admin(`select set_config('app.jwt',$1,false)`,[JSON.stringify({email,session_id:email,sub:ID[email],aal:'aal1',amr:[{method,timestamp:Math.floor(Date.now()/1000)-menit*60}]})]);await db.exec('set role authenticated')};
+const reset=s=>satu('select reset_sandi_usaha($1,$2)',[u,s]);
+await sebagai(A);assert.equal(await reset('sandi-baru-1'),'email');
+await lewat(A,'password');assert.equal(await reset('sandi-baru-1'),'email');
+await lewat(A,'otp',31);assert.equal(await reset('sandi-baru-1'),'email');
+await lewat(B,'otp');assert.equal(await reset('sandi-baru-1'),'ditolak');
+await lewat(A,'otp');await tolak('select reset_sandi_usaha($1,$2)',[u,'pendek'],/8-72/);assert.equal(await reset('sandi-baru-1'),'ok');
+assert.equal((await admin('select count(*)::int n from private.sesi'))[0].n,0);
+await sebagai(A);assert.equal(await masuk(),'salah');assert.equal(await satu(`select masuk_usaha($1,'sandi-baru-1')`,[u]),'ok');
+await admin(`insert into auth.mfa_factors values ($1,'verified')`,[ID[A]]);await lewat(A,'otp');assert.equal(await reset('sandi-baru-2'),'ditolak');
+await sebagai(A,'aal1','anon');await tolak('select reset_sandi_usaha($1,$2)',[u,'sandi-baru-1'],/permission denied/);
 console.log('Semua lolos');

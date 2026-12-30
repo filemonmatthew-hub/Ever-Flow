@@ -72,7 +72,15 @@ Cadangan ini ada di database yang sama. Kalau akun Supabase hilang, cadangannya 
 - Paket gratis: project bisa dijeda kalau sepi, dan cadangannya tidak bisa diunduh. Ekspor Excel tiap minggu, atau naik ke Pro.
 - Vercel Hobby hanya untuk pemakaian non-komersial. Untuk dipakai usaha, pindah ke paket berbayar.
 
-## Kalau lupa kata sandi perusahaan
+## Kalau lupa kata sandi
+**Akun:** di halaman masuk, tekan **Lupa kata sandi?**, isi email, lalu buka tautan di email itu.
+
+**Perusahaan (hanya pemilik):** pilih perusahaannya, tekan **Lupa kata sandi perusahaan?**, buka tautan di email, lalu pilih perusahaannya. Tautan berlaku untuk ini selama 30 menit setelah dibuka. Perlu migrasi `20261230_reset_sandi_usaha.sql`.
+
+Kedua cara ini bergantung pada email, jadi email pemilik harus memakai verifikasi 2 langkah.
+
+Cadangan kalau email pemilik juga tidak bisa dibuka:
+
 Di SQL Editor (ganti nama dan sandi barunya, lalu ganti lagi dari menu Keamanan):
 
     update private.sandi_usaha set hash = extensions.crypt('sandi-sementara-baru', extensions.gen_salt('bf', 10))
@@ -81,8 +89,12 @@ Di SQL Editor (ganti nama dan sandi barunya, lalu ganti lagi dari menu Keamanan)
 
 Kalau ada dua perusahaan bernama sama, pakai id-nya dari tabel `usaha`.
 
-## Kalau lupa kata sandi akun
-Belum ada tombol "lupa kata sandi" di aplikasi. Hubungi pengelola untuk menyetel ulang lewat Supabase.
+## Cek anti-robot (Cloudflare Turnstile)
+1. Buka https://dash.cloudflare.com > **Turnstile** > **Add widget**. Hostname: `ever-flow.my.id`. Mode: **Managed**.
+2. Tempel **Site Key** ke `turnstile:''` di `web/config.js`, lalu push. Tunggu sampai situsnya selesai diperbarui.
+3. Baru setelah itu: Supabase > Authentication > Attack Protection > nyalakan **CAPTCHA protection**, pilih Turnstile, tempel **Secret Key**.
+
+Urutannya penting. Kalau Supabase dinyalakan sebelum Site Key terpasang, tidak ada yang bisa masuk. Untuk mematikan, matikan dulu di Supabase.
 
 ## Kalau HP autentikator hilang
 Pastikan dulu yang meminta memang pemilik akunnya. Lalu di SQL Editor:

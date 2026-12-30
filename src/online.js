@@ -1,6 +1,11 @@
 // Versi online: lapis 1 akun (email + kata sandi), lapis 2 perusahaan, data di Supabase, hak akses diperiksa di database.
 const DIAM=15*6e4;
 let mfa={},brankas=null,versi=0,aktifNama='',usahaId='',kodeLihat='',antre=Promise.resolve(),tertunda=0,aktifAt=Date.now(),sibuk=false,daftarU=[],pilih=null;
+// Tautan "lupa kata sandi" dibaca dulu, lalu alamatnya dibersihkan supaya kuncinya tidak tertinggal di riwayat browser.
+const TAUTAN=new URLSearchParams(location.hash.slice(1)),dariEmail=TAUTAN.get('type')==='recovery'&&!!TAUTAN.get('access_token'),tautanMati=!!TAUTAN.get('error');
+if(dariEmail||tautanMati)history.replaceState(null,'',location.pathname);
+// Klien terpisah: tautannya bisa dibuka di tab atau HP lain, dan sesi yang sedang dipakai tidak terganti.
+const ulang=supabase.createClient(CONFIG.url,CONFIG.key,{auth:{flowType:'implicit',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'atur-ulang'}});
 const sb=supabase.createClient(CONFIG.url,CONFIG.key,{auth:{flowType:'pkce',storage:window.sessionStorage}});
 const perluData=async q=>{const{data,error}=await q;if(error)throw error;return data};
 
@@ -17,18 +22,41 @@ const faktorAktif=async()=>(await perluData(sb.auth.mfa.listFactors())).totp[0];
 const cekKode=(factorId,k)=>sb.auth.mfa.challengeAndVerify({factorId,code:k.replace(/\D/g,'')});
 const galatKode=e=>e.status===429?'Terlalu sering mencoba. Tunggu sebentar.':'Kode salah atau sudah kedaluwarsa.';
 
+// Cek anti-robot (Cloudflare Turnstile). Mati selama CONFIG.turnstile kosong.
+let muatRobot;
+async function robot(){if(!CONFIG.turnstile)return;
+ await(muatRobot=muatRobot||new Promise((ok,gagal)=>{const s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.onload=ok;s.onerror=()=>{muatRobot=null;s.remove();gagal(Error('cek anti-robot tidak bisa dimuat. Periksa internet, lalu coba lagi.'))};document.head.append(s)}));
+ const d=document.createElement('div');d.id='robot';document.body.append(d);
+ try{return await new Promise((ok,gagal)=>turnstile.render(d,{sitekey:CONFIG.turnstile,language:'id',appearance:'interaction-only',retry:'never',callback:ok,
+  'error-callback':()=>{gagal(Error('cek anti-robot gagal. Coba lagi.'));return true},'timeout-callback':()=>gagal(Error('cek anti-robot kehabisan waktu. Coba lagi.'))}))}finally{d.remove()}}
+
 // lapis 1: akun pengguna
 let adaGoogle=false;
-const layarMasuk=g=>layar('Masuk',isian('em','Email','email','autocomplete="username"')+isian('pw','Kata sandi','password',CUR)+tombol('masuk','Masuk')+(adaGoogle?link('google','Masuk dengan Google'):'')+link('keDaftar','Belum punya akun? Daftar'),g);
+const layarMasuk=g=>layar('Masuk',isian('em','Email','email','autocomplete="username"')+isian('pw','Kata sandi','password',CUR)+tombol('masuk','Masuk')+(adaGoogle?link('google','Masuk dengan Google'):'')+link('keLupa','Lupa kata sandi?')+link('keDaftar','Belum punya akun? Daftar'),g);
+const layarLupa=g=>layar('Lupa kata sandi','<span class="mut">Tautan untuk membuat kata sandi baru akan dikirim ke email ini.</span>'+isian('em','Email','email','autocomplete="username"')+tombol('kirimLupa','Kirim tautan')+link('keMasuk','Kembali'),g);
+const layarTerkirim=email=>layar('Cek email',`<span>Kalau <b>${esc(email)}</b> terdaftar, tautannya sudah dikirim. Buka email itu, cek juga folder Spam. Tautannya hanya bisa dipakai sekali.</span>`+link('keluar','Kembali ke halaman masuk'));
+async function kirimTautan(email){const{error}=await ulang.auth.resetPasswordForEmail(email,{redirectTo:location.origin,captchaToken:await robot()});
+ if(error)throw Error(error.status===429?'terlalu sering meminta tautan. Tunggu sebentar.':error.message);layarTerkirim(email)}
+// setelah tautan di email dibuka
+let usahaUlang=[];
+const layarKodeUlang=g=>layar('Verifikasi dua langkah','<span class="mut">Buka aplikasi autentikator di HP, lalu ketik 6 angkanya.</span>'+isian('kd','Kode','text',KODE)+tombol('kodeUlang','Lanjut')+link('selesaiUlang','Batal'),g);
+async function layarUlang(info){const a=await perluData(ulang.auth.mfa.getAuthenticatorAssuranceLevel());if(a.nextLevel==='aal2'&&a.currentLevel!=='aal2')return layarKodeUlang();
+ usahaUlang=await perluData(ulang.rpc('daftar_usaha'))||[];
+ layar('Atur ulang kata sandi',(info?`<div class="msg" role="status">${esc(info)}</div>`:'')+'<span class="mut">Kata sandi mana yang lupa?</span>'+link('akunUlang','Kata sandi akun saya')+usahaUlang.map((u,i)=>`<button data-k="usahaUlang" data-i="${i}">Kata sandi perusahaan ${esc(u.nama)}</button>`).join('')+link('selesaiUlang','Selesai, ke halaman masuk'))}
+let sasaran=null;
+const layarBaru=g=>layar(sasaran?'Kata sandi perusahaan '+esc(sasaran.nama):'Kata sandi akun',isian('pw','Kata sandi baru (minimal 8)','password',NEW)+isian('pw2','Ulangi kata sandi baru','password',NEW)+tombol('simpanUlang','Simpan')+link('keUlang','Kembali'),g);
 const layarDaftar=g=>layar('Daftar akun',isian('em','Email','email','autocomplete="username"')+isian('pw','Kata sandi (minimal 8)','password',NEW)+isian('pw2','Ulangi kata sandi','password',NEW)+tombol('daftar','Daftar')+link('keMasuk','Sudah punya akun? Masuk'),g);
 // lapis 2: perusahaan
 const layarKode=g=>layar('Verifikasi dua langkah','<span class="mut">Buka aplikasi autentikator di HP, lalu ketik 6 angkanya.</span>'+isian('kd','Kode','text',KODE)+tombol('kode','Lanjut')+link('keluar','Keluar'),g);
 async function layarPilih(g){daftarU=await perluData(sb.rpc('daftar_usaha'))||[];pilih=null;
  layar('Perusahaan',`<span class="mut">${esc(aktifNama)}</span>`+(daftarU.length?daftarU.map((u,i)=>`<button data-k="u" data-i="${i}">${esc(u.nama)}</button>`).join(''):'<span>Belum ada perusahaan untuk email ini. Buat baru, atau minta pemilik menambahkan email ini.</span>')+tombol('keBuat','Buat perusahaan baru')+link('keluar','Keluar'),g)}
-const layarSandi=g=>layar(esc(pilih.nama),isian('su','Kata sandi perusahaan','password','autocomplete="off"')+tombol('buka','Buka')+link('kePilih','Kembali'),g);
+const layarSandi=g=>layar(esc(pilih.nama),isian('su','Kata sandi perusahaan','password','autocomplete="off"')+tombol('buka','Buka')+link('lupaUsaha','Lupa kata sandi perusahaan?')+link('kePilih','Kembali'),g);
 const layarBuat=g=>layar('Buat perusahaan',isian('nu','Nama perusahaan','text','maxlength="80"')+isian('su','Kata sandi perusahaan (minimal 8)','password',NEW)+isian('su2','Ulangi kata sandi perusahaan','password',NEW)+isian('mk','Berapa orang yang boleh masuk (1–10)','number','min="1" max="10" value="2"')+tombol('buat','Buat')+link('kePilih','Kembali'),g);
 
 async function mulai(){try{
+  if(dariEmail&&!mulai.sudah){mulai.sudah=true;const{error}=await ulang.auth.setSession({access_token:TAUTAN.get('access_token'),refresh_token:TAUTAN.get('refresh_token')});
+   return error?layarLupa('Tautan sudah tidak berlaku. Minta tautan baru.'):await layarUlang()}
+  if(tautanMati&&!mulai.sudah){mulai.sudah=true;return layarLupa('Tautan sudah tidak berlaku atau sudah pernah dipakai. Minta tautan baru.')}
   // tombol Google muncul sendiri begitu penyedianya dinyalakan di Supabase
   try{adaGoogle=!!(await(await fetch(CONFIG.url+'/auth/v1/settings',{headers:{apikey:CONFIG.key}})).json()).external.google}catch{}
   const{session}=await perluData(sb.auth.getSession());if(!session)return layarMasuk();
@@ -38,15 +66,26 @@ async function mulai(){try{
  }catch(e){layarMasuk('Tidak bisa terhubung ke server: '+e.message)}}
 
 const langkah={
- keMasuk:()=>layarMasuk(),keDaftar:()=>layarDaftar(),kePilih:()=>layarPilih(),keBuat:()=>layarBuat(),
+ keMasuk:()=>layarMasuk(),keLupa:()=>layarLupa(),keUlang:()=>layarUlang(),lupaUsaha:()=>kirimTautan(aktifNama),
+ async kirimLupa(){const email=isi_('em').trim();if(!email.includes('@'))return layarLupa('Isi email yang benar.');await kirimTautan(email)},
+ async kodeUlang(){const f=(await perluData(ulang.auth.mfa.listFactors())).totp[0],{error}=await ulang.auth.mfa.challengeAndVerify({factorId:f.id,code:isi_('kd').replace(/\D/g,'')});if(error)return layarKodeUlang(galatKode(error));await layarUlang()},
+ akunUlang(){sasaran=null;layarBaru()},usahaUlang(b){sasaran=usahaUlang[+b.dataset.i];layarBaru()},
+ async simpanUlang(){const baru=isi_('pw'),g=sandiBaru(baru,isi_('pw2'));if(g)return layarBaru(g);
+  if(sasaran){const{data:r,error}=await ulang.rpc('reset_sandi_usaha',{p_usaha:sasaran.id,p_baru:baru});
+   if(error)return layarBaru(error.code==='PGRST202'?'Fitur ini belum aktif. Hubungi pengelola Ever-Flow.':'Tidak berhasil: '+error.message);
+   if(r!=='ok')return layarBaru(r==='email'?'Tautan email sudah lewat 30 menit. Minta tautan baru dari halaman masuk.':'Hanya pemilik perusahaan yang bisa mengatur ulang kata sandi ini.')}
+  else{const{error}=await ulang.auth.updateUser({password:baru});if(error)return layarBaru(error.code==='same_password'?'Kata sandi baru harus berbeda dari yang lama.':'Tidak berhasil: '+error.message);await ulang.auth.signOut({scope:'others'})}
+  await layarUlang('Kata sandi baru sudah tersimpan.')},
+ async selesaiUlang(){await ulang.auth.signOut({scope:'local'});await mulai()},
+ keDaftar:()=>layarDaftar(),kePilih:()=>layarPilih(),keBuat:()=>layarBuat(),
  u(b){pilih=daftarU[+b.dataset.i];layarSandi()},
  async masuk(){const email=isi_('em').trim(),password=isi_('pw');if(!email||!password)return;
-  const{error}=await sb.auth.signInWithPassword({email,password});
-  if(error)return layarMasuk(error.status===429?'Terlalu sering mencoba. Tunggu sebentar.':error.message==='Email not confirmed'?'Email belum dikonfirmasi. Buka tautan yang dikirim ke email.':'Email atau kata sandi salah.');await mulai()},
+  const{error}=await sb.auth.signInWithPassword({email,password,options:{captchaToken:await robot()}});
+  if(error)return layarMasuk(error.status===429?'Terlalu sering mencoba. Tunggu sebentar.':error.code==='captcha_failed'?'Cek anti-robot gagal. Muat ulang halaman, lalu coba lagi.':error.message==='Email not confirmed'?'Email belum dikonfirmasi. Buka tautan yang dikirim ke email.':'Email atau kata sandi salah.');await mulai()},
  async kode(){const f=await faktorAktif();if(!f)return mulai();const{error}=await cekKode(f.id,isi_('kd'));if(error)return layarKode(galatKode(error));await layarPilih()},
  async google(){const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin,queryParams:{prompt:'select_account'}}});if(error)layarMasuk('Tidak bisa membuka Google.')},
  async daftar(){const email=isi_('em').trim(),password=isi_('pw'),g=!email.includes('@')?'Isi email yang benar.':sandiBaru(password,isi_('pw2'));if(g)return layarDaftar(g);
-  const{data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin}});
+  const{data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin,captchaToken:await robot()}});
   if(error)return layarDaftar(error.status===429?'Terlalu sering mencoba. Tunggu sebentar.':'Pendaftaran gagal: '+error.message);
   if(!data.session)return layarMasuk('Cek email untuk konfirmasi, lalu masuk. Kalau email sudah pernah terdaftar, langsung masuk saja.');await mulai()},
  async buka(){const r=await perluData(sb.rpc('masuk_usaha',{p_usaha:pilih.id,p_sandi:isi_('su')}));if(r==='ok')return muat(pilih);
@@ -106,8 +145,8 @@ const aksiAman={
  async sandiAkun(){const g=sandiBaru(val('a1'),val('a2'));if(g){pesan=g;return render()}const lama=val('a0'),baru=val('a1');
   // klien terpisah supaya sesi yang sedang dipakai tidak terganti
   const cek=supabase.createClient(CONFIG.url,CONFIG.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'cek-sandi'}});
-  const{error:salah}=await cek.auth.signInWithPassword({email:aktifNama,password:lama});
-  if(salah){pesan=salah.status===429?'Terlalu sering mencoba. Tunggu sebentar.':salah.status===400?'Kata sandi lama salah.':'Tidak berhasil: '+salah.message;return render()}
+  const{error:salah}=await cek.auth.signInWithPassword({email:aktifNama,password:lama,options:{captchaToken:await robot().catch(()=>undefined)}});
+  if(salah){pesan=salah.status===429?'Terlalu sering mencoba. Tunggu sebentar.':salah.code==='captcha_failed'?'Cek anti-robot gagal. Coba lagi.':salah.status===400?'Kata sandi lama salah.':'Tidak berhasil: '+salah.message;return render()}
   await cek.auth.signOut({scope:'local'});
   const{error}=await sb.auth.updateUser({password:baru});if(!error)await sb.auth.signOut({scope:'others'});pesan=error?'Tidak berhasil: '+error.message:'Tersimpan.';segar=!error;render()},
  async hapusUsaha(){const nama=val('hn'),sandi=val('hs');if(nama.trim()!==brankas.usaha){pesan='Ketik nama perusahaan persis: '+brankas.usaha;return render()}if(!sandi){pesan='Isi kata sandi perusahaan.';return render()}
