@@ -11,7 +11,7 @@ const perluData=async q=>{const{data,error}=await q;if(error)throw error;return 
 
 function layar(judul,isi,galat){db=null;document.body.classList.add('terkunci');['#nav','#main','#bar','#printArea'].forEach(s=>$(s).innerHTML='');
  const k=$('#kunci');k.hidden=false;
- k.innerHTML=`<div class="pintu"><b>Ever-Flow</b><h2>${judul}</h2>${galat?`<div class="msg bad" role="alert">${esc(galat)}</div>`:''}${isi}</div>`;
+ k.innerHTML=`<div class="masuk"><aside class="sisi"><b>Ever-Flow</b><p>Pembukuan untuk usaha distributor</p><ul>${[['j','Penjualan','Penjualan dan pembelian'],['s','Stok','Stok gudang'],['u','Kas & Bank','Piutang, utang, dan kas']].map(([w,i,t])=>`<li data-w="${w}">${ikon(i)}<span>${t}</span></li>`).join('')}</ul></aside><div class="pintu"><h2>${judul}</h2>${galat?`<div class="msg bad" role="alert">${esc(galat)}</div>`:''}${isi}</div></div>`;
  const i=k.querySelector('input');if(i)i.focus()}
 const isian=(id,l,t,extra='')=>`<label>${l}<input id="${id}" type="${t}" ${extra}></label>`;
 const tombol=(k,l)=>`<button class="p" data-k="${k}">${l}</button>`,link=(k,l)=>`<button data-k="${k}">${l}</button>`;
