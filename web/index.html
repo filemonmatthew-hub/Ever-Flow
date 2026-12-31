@@ -324,6 +324,37 @@ main .card:hover,header:hover,header.ada-sub:hover{border-color:var(--c);box-sha
 /* latar halaman masuk: barang dagangan distributor di atas warna bagian aplikasi */
 #kunci{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22260%22%20height%3D%22240%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20opacity%3D%22.17%22%3E%3Cpath%20transform%3D%22translate%2824%2022%29%20rotate%28-12%2014%2014%29%22%20d%3D%22M12%203a8%208%200%2000-5%2014c1%201%201.500%202%201.500%203h7c0-1%20.500-2%201.500-3a8%208%200%2000-5-14zM9%2024h6M10%2027h4%22/%3E%3Cpath%20transform%3D%22translate%28112%2034%29%20rotate%288%2014%2014%29%22%20d%3D%22M14%2014m-13%200a13%2013%200%201026%200a13%2013%200%2010-26%200M14%2014c0-7%207-9%208-5s-3%205-8%205c7%200%209%207%205%208s-5-3-5-8c0%207-7%209-8%205s3-5%208-5c-7%200-9-7-5-8s5%203%205%208M14%2027v6M8%2033h12%22/%3E%3Cpath%20transform%3D%22translate%28196%2018%29%20rotate%2810%2014%2014%29%22%20d%3D%22M2%208l12-6%2012%206v14l-12%206-12-6zM2%208l12%206%2012-6M14%2014v14%22/%3E%3Cpath%20transform%3D%22translate%2858%20112%29%20rotate%2814%2014%2014%29%22%20d%3D%22M6%202v7M14%202v7M2%209h16v5a8%208%200%2001-16%200zM10%2022v8%22/%3E%3Cpath%20transform%3D%22translate%28146%20120%29%20rotate%28-8%2014%2014%29%22%20d%3D%22M1%205h20v15H1zM21%2010h7l5%206v4H21M8%2024m-4%200a4%204%200%20108%200a4%204%200%2010-8%200M26%2024m-4%200a4%204%200%20108%200a4%204%200%2010-8%200%22/%3E%3Cpath%20transform%3D%22translate%28214%20104%29%20rotate%28-15%2014%2014%29%22%20d%3D%22M14%2014m-13%200a13%2013%200%201026%200a13%2013%200%2010-26%200M14%2014m-6%200a6%206%200%201012%200a6%206%200%2010-12%200M27%2014c6%206%202%2014-6%2016%22/%3E%3Cpath%20transform%3D%22translate%2820%20190%29%20rotate%286%2014%2014%29%22%20d%3D%22M2%208l12-6%2012%206v14l-12%206-12-6zM2%208l12%206%2012-6M14%2014v14%22/%3E%3Cpath%20transform%3D%22translate%28104%20196%29%20rotate%28-10%2014%2014%29%22%20d%3D%22M12%203a8%208%200%2000-5%2014c1%201%201.500%202%201.500%203h7c0-1%20.500-2%201.500-3a8%208%200%2000-5-14zM9%2024h6M10%2027h4%22/%3E%3Cpath%20transform%3D%22translate%28190%20188%29%20rotate%2812%2014%2014%29%22%20d%3D%22M6%202v7M14%202v7M2%209h16v5a8%208%200%2001-16%200zM10%2022v8%22/%3E%3C/svg%3E") repeat,radial-gradient(760px 560px at 8% 12%,#2a72ddcc,transparent 70%),radial-gradient(700px 520px at 92% 88%,#149163b3,transparent 70%),radial-gradient(640px 480px at 90% 6%,#7c4fd0b3,transparent 70%),radial-gradient(520px 420px at 6% 96%,#d9730d80,transparent 70%),#17264d}
 .masuk{border-color:#ffffff33;box-shadow:0 30px 70px #0008}
+/* ---- halus: pesan mengambang, gerak kecil, halaman masuk ---- */
+html{scroll-behavior:smooth}body{font-variant-numeric:tabular-nums}
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--mut) 40%,transparent) transparent}
+::selection{background:#2a72dd40}
+button,input,select,textarea,.taut{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .1s ease}
+main>.msg.apung{position:fixed;z-index:35;top:60px;right:20px;width:min(420px,calc(100% - 40px));display:flex;gap:10px;align-items:center;justify-content:space-between;margin:0;padding:12px 12px 12px 16px;border-radius:12px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-left:6px solid var(--ok);box-shadow:0 14px 34px #0f1c3a33;font-weight:600}
+main>.msg.apung.bad{border-left-color:var(--bad);background:var(--badbg)}
+main>.msg.apung.muncul{animation:masuk-pesan .28s ease-out}
+.tutup-pesan{flex:none;width:36px;min-height:36px;padding:0;font-size:20px;border-color:transparent;background:transparent}
+.aksi button small{font-size:12.5px;font-weight:500;color:var(--mut);white-space:normal;line-height:1.3}
+.aksi button{padding:16px 10px;transition:transform .15s ease,box-shadow .15s ease,background-color .15s ease,border-color .15s ease}.aksi button:hover{transform:translateY(-3px)}.aksi button:active{transform:translateY(0)}
+main.pindah>:not(.tabs):not(.msg){animation:masuk-halaman .24s ease-out}
+.lapis-layar{backdrop-filter:blur(3px)}.kotak{box-shadow:0 24px 60px #0006}
+.masuk{animation:masuk-kartu .36s cubic-bezier(.2,.8,.2,1)}
+.sisi li,.sisi li:hover{transform:none}
+.pintu{gap:14px}.pintu label{display:grid;gap:6px}
+.sandi{position:relative;display:block}.sandi input{width:100%;padding-right:74px}
+.sandi .intip{position:absolute;right:5px;top:50%;transform:translateY(-50%);min-height:38px;padding:0 10px;font-size:13px;border-color:transparent;background:var(--card)}
+.sandi .intip:active{transform:translateY(-50%)}
+.pintu button.lain{min-height:40px;border-color:transparent;background:transparent;font-weight:500;font-size:14px;margin-top:-6px}
+.pintu button.lain:hover{background:color-mix(in srgb,#2a72dd 14%,var(--card));border-color:#2a72dd}
+.pintu .usaha-pilih{justify-content:flex-start;gap:12px;min-height:60px;text-align:left;border-color:var(--line)}
+.usaha-pilih svg{box-sizing:border-box;width:38px;height:38px;padding:8px;border-radius:10px;background:#0e8aa8;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.usaha-pilih span{flex:1;min-width:0;overflow-wrap:anywhere}.usaha-pilih i{font-style:normal;font-size:24px}
+button.sibuk{pointer-events:none;opacity:.8}button.sibuk::after{content:"";flex:none;width:16px;height:16px;margin-left:8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:putar .7s linear infinite}
+@keyframes masuk-halaman{from{opacity:.25;transform:translateY(8px)}}
+@keyframes masuk-kartu{from{opacity:0;transform:translateY(14px) scale(.985)}}
+@keyframes masuk-pesan{from{opacity:0;transform:translateX(24px)}}
+@keyframes putar{to{transform:rotate(1turn)}}
+@media(max-width:760px){.aksi button:last-child:nth-child(odd){grid-column:1/-1}main>.msg.apung{top:auto;bottom:calc(78px + env(safe-area-inset-bottom,0px));right:12px;width:calc(100% - 24px)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.aksi button:hover{transform:none}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <div id="kunci" hidden></div><div id="app"><nav id="nav"></nav><main id="main"></main></div><div id="bar"></div><div id="printArea"></div>

@@ -948,6 +948,17 @@ const BAGI={'Pesanan Penjualan':BAGI_PESAN,'Pesanan Pembelian':BAGI_PESAN,Penjua
 function simpanTabLama(){const u=typeof brankas!=='undefined'&&brankas?brankas.usaha:'';if(u!==pemilikTab){pemilikTab=u;tabBuka=['Ringkasan'];tabSimpan={};subTab={};halLama='';return}
  if(halLama&&halLama!==page&&tabBuka.includes(halLama))tabSimpan[halLama]={form:formLama,isi:nilaiLayar()}}
 function bukaHalaman(p){const s=tabSimpan[p];if(p===halLama)return;form=s?s.form:{items:[{}]};isiNanti=s?s.isi:null;if(form.edit&&!db.trx.some(t=>t.id===form.edit)){form={items:[{}]};isiNanti=null}}
+const PINTAS={Penjualan:'Buat faktur penjualan',Pembelian:'Catat barang masuk',Piutang:'Pembayaran dari toko','Kas & Bank':'Uang keluar dan masuk',Stok:'Sisa barang di gudang'};
+let layarLalu='',pesanLalu='';
+function poles(main){
+ const kini=page+'|'+(subTab[page]||'');if(kini!==layarLalu){layarLalu=kini;main.classList.remove('pindah');void main.offsetWidth;main.classList.add('pindah')}else main.classList.remove('pindah');
+ if(page==='Ringkasan'){const j=new Date().getHours(),h=main.querySelector(':scope>header h1');if(h)h.textContent='Selamat '+(j<11?'pagi':j<15?'siang':j<18?'sore':'malam');
+  main.querySelectorAll('.aksi button[data-page]').forEach(b=>{if(PINTAS[b.dataset.page]){const s=document.createElement('small');s.textContent=PINTAS[b.dataset.page];b.append(s)}})}
+ // pesan hasil simpan muncul mengambang supaya terlihat walau layar sedang di bawah
+ const m=main.querySelector(':scope>.msg[role=status],:scope>.msg[role=alert]');
+ if(m){const teks=m.textContent;m.classList.add('apung');if(teks!==pesanLalu)m.classList.add('muncul');pesanLalu=teks;
+  const x=document.createElement('button');x.className='tutup-pesan';x.setAttribute('aria-label','Tutup pesan');x.textContent='×';x.onclick=()=>{pesan='';pesanLalu='';m.remove()};m.append(x);
+  if(!m.classList.contains('bad'))setTimeout(()=>{if(m.isConnected){pesan='';pesanLalu='';m.remove()}},6000)}else pesanLalu=''}
 function tutupTab(p){const n=tabBuka.indexOf(p);if(n<0)return;tabBuka.splice(n,1);delete tabSimpan[p];delete subTab[p];
  if(page===p){halLama='';page=tabBuka[Math.max(0,n-1)]||'Ringkasan';segar=true;P=null;cetak='';pesan='';bukaHalaman(page)}render()}
 function rapikan(){const main=$('#main');
@@ -968,7 +979,7 @@ function rapikan(){const main=$('#main');
  // tombol simpan menempel di bawah formulir supaya selalu kelihatan
  main.querySelectorAll(':scope>section.card.isian>div>button.p').forEach(b=>b.parentElement.classList.add('aksi-form'));
  tandaiLangkah(main.querySelector(':scope>section.card.isian:not([hidden])'));
- document.querySelectorAll('[data-page]').forEach(b=>b.dataset.w=warnaDari(b.dataset.page))}
+ document.querySelectorAll('[data-page]').forEach(b=>b.dataset.w=warnaDari(b.dataset.page));poles(main)}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!db)return;
  if(b.dataset.tutup)tutupTab(b.dataset.tutup);else if(b.dataset.sub){subTab[page]=b.dataset.sub;pesan='';render()}});
 // tombol pintas di Beranda langsung membuka formulirnya
@@ -988,9 +999,11 @@ const perluData=async q=>{const{data,error}=await q;if(error)throw error;return 
 function layar(judul,isi,galat){db=null;document.body.classList.add('terkunci');['#nav','#main','#bar','#printArea'].forEach(s=>$(s).innerHTML='');
  const k=$('#kunci');k.hidden=false;
  k.innerHTML=`<div class="masuk"><aside class="sisi"><b>Ever-Flow</b><p>Pembukuan untuk usaha distributor</p><ul>${[['j','Penjualan','Penjualan dan pembelian'],['s','Stok','Stok gudang'],['u','Kas & Bank','Piutang, utang, dan kas']].map(([w,i,t])=>`<li data-w="${w}">${ikon(i)}<span>${t}</span></li>`).join('')}</ul></aside><div class="pintu"><h2>${judul}</h2>${galat?`<div class="msg bad" role="alert">${esc(galat)}</div>`:''}${isi}</div></div>`;
+ k.querySelectorAll('input[type=password]').forEach(e=>{const w=document.createElement('span');w.className='sandi';e.replaceWith(w);const b=document.createElement('button');b.type='button';b.className='intip';b.textContent='Lihat';b.setAttribute('aria-label','Lihat kata sandi');
+  b.onclick=ev=>{ev.preventDefault();const t=e.type==='password';e.type=t?'text':'password';b.textContent=t?'Tutup':'Lihat';b.setAttribute('aria-label',(t?'Sembunyikan':'Lihat')+' kata sandi');e.focus()};w.append(e,b)});
  const i=k.querySelector('input');if(i)i.focus()}
 const isian=(id,l,t,extra='')=>`<label>${l}<input id="${id}" type="${t}" ${extra}></label>`;
-const tombol=(k,l)=>`<button class="p" data-k="${k}">${l}</button>`,link=(k,l)=>`<button data-k="${k}">${l}</button>`;
+const tombol=(k,l)=>`<button class="p" data-k="${k}">${l}</button>`,link=(k,l)=>`<button class="lain" data-k="${k}">${l}</button>`;
 const isi_=id=>($('#'+id)||{}).value||'';
 const sandiBaru=(a,b)=>a.length<8?'Kata sandi minimal 8 karakter.':a!==b?'Ulangan kata sandi tidak sama.':'';
 const NEW='autocomplete="new-password"',CUR='autocomplete="current-password"',KODE='inputmode="numeric" autocomplete="one-time-code" maxlength="6"';
@@ -1025,7 +1038,7 @@ const layarDaftar=g=>layar('Daftar akun',isian('em','Email','email','autocomplet
 // lapis 2: perusahaan
 const layarKode=g=>layar('Verifikasi dua langkah','<span class="mut">Buka aplikasi autentikator di HP, lalu ketik 6 angkanya.</span>'+isian('kd','Kode','text',KODE)+tombol('kode','Lanjut')+link('keluar','Keluar'),g);
 async function layarPilih(g){daftarU=await perluData(sb.rpc('daftar_usaha'))||[];pilih=null;
- layar('Perusahaan',`<span class="mut">${esc(aktifNama)}</span>`+(daftarU.length?daftarU.map((u,i)=>`<button data-k="u" data-i="${i}">${esc(u.nama)}</button>`).join(''):'<span>Belum ada perusahaan untuk email ini. Buat baru, atau minta pemilik menambahkan email ini.</span>')+tombol('keBuat','Buat perusahaan baru')+link('keluar','Keluar'),g)}
+ layar('Perusahaan',`<span class="mut">${esc(aktifNama)}</span>`+(daftarU.length?daftarU.map((u,i)=>`<button class="usaha-pilih" data-k="u" data-i="${i}">${ikon('Toko & Pemasok')}<span>${esc(u.nama)}</span><i aria-hidden="true">›</i></button>`).join(''):'<span>Belum ada perusahaan untuk email ini. Buat baru, atau minta pemilik menambahkan email ini.</span>')+tombol('keBuat','Buat perusahaan baru')+link('keluar','Keluar'),g)}
 const layarSandi=g=>layar(esc(pilih.nama),isian('su','Kata sandi perusahaan','password','autocomplete="off"')+tombol('buka','Buka')+link('lupaUsaha','Lupa kata sandi perusahaan?')+link('kePilih','Kembali'),g);
 const layarBuat=g=>layar('Buat perusahaan',isian('nu','Nama perusahaan','text','maxlength="80"')+isian('su','Kata sandi perusahaan (minimal 8)','password',NEW)+isian('su2','Ulangi kata sandi perusahaan','password',NEW)+isian('mk','Berapa orang yang boleh masuk (1–10)','number','min="1" max="10" value="2"')+tombol('buat','Buat')+link('kePilih','Kembali'),g);
 
@@ -1068,7 +1081,7 @@ const langkah={
   layarSandi(r==='tunggu'?'Terlalu sering salah. Coba lagi 15 menit lagi.':r==='salah'?'Kata sandi perusahaan salah.':'Akses ditolak.')},
  async buat(){const nama=isi_('nu').trim(),a=isi_('su'),maks=+isi_('mk'),g=!nama?'Isi nama perusahaan.':sandiBaru(a,isi_('su2'))||(maks>=1&&maks<=10&&Number.isInteger(maks)?'':'Jumlah orang 1 sampai 10.');if(g)return layarBuat(g);
   let id;try{id=await perluData(sb.rpc('buat_usaha',{p_nama:nama,p_sandi:a,p_maks:maks}))}catch(e){if(e.message.includes('belum diizinkan'))return layarBuat('Email ini belum diizinkan membuat perusahaan. Hubungi pengelola Ever-Flow.');throw e}await muat({id,nama})}};
-async function jalan(k,b){if(sibuk)return;sibuk=true;try{await langkah[k](b)}catch(e){layarMasuk('Gagal: '+e.message)}sibuk=false}
+async function jalan(k,b){if(sibuk)return;sibuk=true;const t=b&&b.classList;if(t){t.add('sibuk');b.setAttribute('aria-busy','true')}try{await langkah[k](b)}catch(e){layarMasuk('Gagal: '+e.message)}if(t){t.remove('sibuk');b.removeAttribute('aria-busy')}sibuk=false}
 
 async function muatIsi(){const r=await perluData(sb.from('data').select('isi,versi').eq('usaha_id',usahaId).single());
  versi=r.versi;return r.isi&&r.isi.trx?bersihkan(r.isi):{arsip:[],barang:[],harga:[],pelanggan:[],pemasok:[],trx:[]}}

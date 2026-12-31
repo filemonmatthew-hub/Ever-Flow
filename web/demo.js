@@ -948,6 +948,17 @@ const BAGI={'Pesanan Penjualan':BAGI_PESAN,'Pesanan Pembelian':BAGI_PESAN,Penjua
 function simpanTabLama(){const u=typeof brankas!=='undefined'&&brankas?brankas.usaha:'';if(u!==pemilikTab){pemilikTab=u;tabBuka=['Ringkasan'];tabSimpan={};subTab={};halLama='';return}
  if(halLama&&halLama!==page&&tabBuka.includes(halLama))tabSimpan[halLama]={form:formLama,isi:nilaiLayar()}}
 function bukaHalaman(p){const s=tabSimpan[p];if(p===halLama)return;form=s?s.form:{items:[{}]};isiNanti=s?s.isi:null;if(form.edit&&!db.trx.some(t=>t.id===form.edit)){form={items:[{}]};isiNanti=null}}
+const PINTAS={Penjualan:'Buat faktur penjualan',Pembelian:'Catat barang masuk',Piutang:'Pembayaran dari toko','Kas & Bank':'Uang keluar dan masuk',Stok:'Sisa barang di gudang'};
+let layarLalu='',pesanLalu='';
+function poles(main){
+ const kini=page+'|'+(subTab[page]||'');if(kini!==layarLalu){layarLalu=kini;main.classList.remove('pindah');void main.offsetWidth;main.classList.add('pindah')}else main.classList.remove('pindah');
+ if(page==='Ringkasan'){const j=new Date().getHours(),h=main.querySelector(':scope>header h1');if(h)h.textContent='Selamat '+(j<11?'pagi':j<15?'siang':j<18?'sore':'malam');
+  main.querySelectorAll('.aksi button[data-page]').forEach(b=>{if(PINTAS[b.dataset.page]){const s=document.createElement('small');s.textContent=PINTAS[b.dataset.page];b.append(s)}})}
+ // pesan hasil simpan muncul mengambang supaya terlihat walau layar sedang di bawah
+ const m=main.querySelector(':scope>.msg[role=status],:scope>.msg[role=alert]');
+ if(m){const teks=m.textContent;m.classList.add('apung');if(teks!==pesanLalu)m.classList.add('muncul');pesanLalu=teks;
+  const x=document.createElement('button');x.className='tutup-pesan';x.setAttribute('aria-label','Tutup pesan');x.textContent='×';x.onclick=()=>{pesan='';pesanLalu='';m.remove()};m.append(x);
+  if(!m.classList.contains('bad'))setTimeout(()=>{if(m.isConnected){pesan='';pesanLalu='';m.remove()}},6000)}else pesanLalu=''}
 function tutupTab(p){const n=tabBuka.indexOf(p);if(n<0)return;tabBuka.splice(n,1);delete tabSimpan[p];delete subTab[p];
  if(page===p){halLama='';page=tabBuka[Math.max(0,n-1)]||'Ringkasan';segar=true;P=null;cetak='';pesan='';bukaHalaman(page)}render()}
 function rapikan(){const main=$('#main');
@@ -968,7 +979,7 @@ function rapikan(){const main=$('#main');
  // tombol simpan menempel di bawah formulir supaya selalu kelihatan
  main.querySelectorAll(':scope>section.card.isian>div>button.p').forEach(b=>b.parentElement.classList.add('aksi-form'));
  tandaiLangkah(main.querySelector(':scope>section.card.isian:not([hidden])'));
- document.querySelectorAll('[data-page]').forEach(b=>b.dataset.w=warnaDari(b.dataset.page))}
+ document.querySelectorAll('[data-page]').forEach(b=>b.dataset.w=warnaDari(b.dataset.page));poles(main)}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!db)return;
  if(b.dataset.tutup)tutupTab(b.dataset.tutup);else if(b.dataset.sub){subTab[page]=b.dataset.sub;pesan='';render()}});
 // tombol pintas di Beranda langsung membuka formulirnya
