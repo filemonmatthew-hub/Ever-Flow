@@ -2,7 +2,7 @@ import re
 import os
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 P='src/'
-head=open(P+'head.html',encoding='utf-8').read();eng=open(P+'engine.js',encoding='utf-8').read();ui=open(P+'ui.js',encoding='utf-8').read();contoh=open(P+'contoh.js',encoding='utf-8').read();detail=open(P+'detail.js',encoding='utf-8').read()+'\n'+open(P+'tabs.js',encoding='utf-8').read();on=open(P+'online.js',encoding='utf-8').read()
+head=open(P+'head.html',encoding='utf-8').read();eng=open(P+'engine.js',encoding='utf-8').read();ui=open(P+'ui.js',encoding='utf-8').read();contoh=open(P+'contoh.js',encoding='utf-8').read();detail=open(P+'detail.js',encoding='utf-8').read()+'\n'+open(P+'tabs.js',encoding='utf-8').read()+'\n'+open(P+'hidup.js',encoding='utf-8').read();on=open(P+'online.js',encoding='utf-8').read()
 eng='\n'.join(l for l in (eng+'\n'+contoh).split('\n') if 'module.exports' not in l)
 head=re.sub(r'<script src="https://cdnjs[^"]*xlsx[^"]*"></script>','',head)
 assert 'xlsx' not in head

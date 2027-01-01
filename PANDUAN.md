@@ -152,3 +152,10 @@ Menu **Penomoran** mengatur bentuk nomor tiap jenis transaksi: nama, tipe transa
 Menu **Log Aktivitas** menampilkan siapa melakukan apa dan kapan: simpan, ubah, hapus, impor, masuk ke perusahaan, salah kata sandi, tambah atau keluarkan orang. Catatan disimpan terpisah di server selama 2 tahun dan tidak bisa diubah atau dihapus dari aplikasi. Perubahan sebelum fitur ini dipasang tidak tercatat.
 
 - Di **Kas & Bank**, kategori biaya bisa dipilih atau diketik sendiri. Kategori baru otomatis masuk Akun Perkiraan (tipe Beban).
+
+## Cari cepat dan Beranda
+
+- Tombol **Cari apa saja** (pojok kanan bawah, atau Ctrl+K) membuka menu, barang, toko, pemasok, dan nomor faktur.
+- Kotak angka di Beranda bisa ditekan untuk membuka menunya.
+- Grafik: pilih 3, 6, atau 12 bulan, lalu tekan satu bulan untuk melihat barang terlaris dan toko teratas.
+- Jatuh tempo bisa disaring: sudah lewat, 7 hari ke depan, harus ditagih, atau harus dibayar.

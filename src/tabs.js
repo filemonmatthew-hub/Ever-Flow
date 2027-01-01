@@ -31,6 +31,7 @@ function bukaHalaman(p){const s=tabSimpan[p];if(p===halLama)return;form=s?s.form
 const PINTAS={Penjualan:'Buat faktur penjualan',Pembelian:'Catat barang masuk',Piutang:'Pembayaran dari toko','Kas & Bank':'Uang keluar dan masuk',Stok:'Sisa barang di gudang'};
 let layarLalu='',pesanLalu='';
 function poles(main){
+ hidupkan(main);
  const kini=page+'|'+(subTab[page]||'');if(kini!==layarLalu){layarLalu=kini;main.classList.remove('pindah');void main.offsetWidth;main.classList.add('pindah')}else main.classList.remove('pindah');
  if(page==='Ringkasan'){const j=new Date().getHours(),h=main.querySelector(':scope>header h1');if(h)h.textContent='Selamat '+(j<11?'pagi':j<15?'siang':j<18?'sore':'malam');
   main.querySelectorAll('.aksi button[data-page]').forEach(b=>{if(PINTAS[b.dataset.page]){const s=document.createElement('small');s.textContent=PINTAS[b.dataset.page];b.append(s)}})}
